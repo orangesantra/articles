@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  img { max-width: 100%; }
+</style>
+<title>Crying wolf: how an AI agent's checks stop telling you anything</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one measured reading column on a cool survey-paper ground; figures break out past the text measure. */
+  :root {
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --fg: #14181d;
+    --muted: #5a6572;
+    --rule: #dde2e8;
+    --accent: #2f6fb0;
+    --new: #2d7a59;
+    --again: #a97112;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --measure: 36rem;
+    --step: 1.75rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111419;
+      --surface: #181c22;
+      --fg: #e7eaee;
+      --muted: #98a2ae;
+      --rule: #29303a;
+      --accent: #74abe2;
+      --new: #5cb88b;
+      --again: #d6a344;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111419;
+    --surface: #181c22;
+    --fg: #e7eaee;
+    --muted: #98a2ae;
+    --rule: #29303a;
+    --accent: #74abe2;
+    --new: #5cb88b;
+    --again: #d6a344;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 1.1875rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  article {
+    max-width: calc(var(--measure) + 10rem);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--step);
+  }
+  article > * { max-width: var(--measure); width: 100%; margin-inline: auto; min-width: 0; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 6.2vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .dek {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: clamp(1.15rem, 3.4vw, 1.4rem);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.4vw, 1.95rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 1.6rem 0 0;
+  }
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+    margin: 1rem 0 0;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  ul, ol { margin: 0; padding-left: 1.35rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  li { padding-left: 0.15rem; }
+  li::marker { color: var(--muted); }
+
+  blockquote {
+    margin: 0.4rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  blockquote p + p { margin-top: 0.7rem; }
+  blockquote strong { color: var(--fg); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  figure {
+    margin: 0.6rem 0;
+    max-width: calc(var(--measure) + 10rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--surface);
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: var(--measure);
+    margin-inline: auto;
+    text-align: center;
+  }
+  .read-note { color: var(--muted); font-style: italic; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    margin: 1.4rem 0;
+  }
+</style>
+
+</head>
+<body>
+<article>
+
+  <h1>Crying wolf: how an AI agent's checks stop telling you anything</h1>
+
+  <p class="dek">My AI agent's checks kept firing. One flagged six of seven values as "holds money". One gave full marks to wrong answers. One failed a guide that was right. Every one of them looked like it was working.</p>
+
+  <figure>
+    <img src="figures/04-preview.png" alt="Crying wolf: how an AI agent's checks stop telling you anything. Three panels of lights: one where every light is on, one where two are on, one where none are. Only the middle one tells you something. A check that can't say both yes and no isn't checking anything.">
+    <figcaption>Only the middle panel tells you anything. A check that cannot say both yes and no is not checking anything.</figcaption>
+  </figure>
+
+  <blockquote><p><strong>In short:</strong> a check that fires on everything tells you nothing, and so does a check that passes because it looked at nothing. Broken checks rarely go quiet. They keep firing, so they look as if they work. This article walks through the ways my agent's checks stopped telling me anything, and three tests to run before you trust any check, including your own.</p></blockquote>
+
+  <hr>
+
+  <h2>The problem</h2>
+
+  <p>You know the story of the boy who cried wolf. He shouts "wolf!" when there is no wolf, again and again. When the wolf finally comes, nobody moves.</p>
+
+  <p>An automatic check is that shepherd boy. Its one job is to shout when there is a wolf and stay quiet when there is not. If it shouts every day, the shout carries no information. And on the day the wolf really comes, it shouts in exactly the same voice as every other day.</p>
+
+  <p>The trouble is that a check which shouts too often does not <em>look</em> broken. It looks diligent. A check that never stops warning seems careful; a score that gives everything top marks seems generous; a test that passes seems to have tested something. You only find out by counting.</p>
+
+  <p>My agent is full of checks. Some decide which of its suspicions to look at first, some mark its work, some stop a run that is not fit to start. Over a few months I found checks that fired on almost everything, checks that found a word inside a different word, a check that failed correct work, and a check that failed for the wrong reason. None of them crashed. All of them produced output that looked like a check doing its job.</p>
+
+  <figure>
+    <img src="figures/04-cry-wolf.gif" alt="Animation, an illustration: the same warning appears on run after run while an attention meter drains from 100% to 5%. On run 7 the warning is real, and it looks exactly like the other six.">
+    <figcaption>The same warning on run after run, while attention drains. On run 7 it is real, and it looks exactly like the other six.</figcaption>
+  </figure>
+
+  <p><strong>Why it matters:</strong></p>
+
+  <ul>
+    <li><strong>A warning that always fires is a warning nobody reads.</strong> And the time it matters, it looks like every other time.</li>
+    <li><strong>A score that rates everything highly ranks nothing.</strong> It was meant to put the important things first.</li>
+    <li><strong>These bugs look like success.</strong> A check that fires seems to work. Nothing tells you otherwise unless you go and count.</li>
+  </ul>
+
+  <h2>Who this is for</h2>
+
+  <p>Anyone who wraps automatic checks around an AI agent: tests, scores, filters, warnings, "is this output good enough?" graders. You do not need to know anything about security; my agent hunts bugs, but every one of these mistakes is about the checks, not the bugs.</p>
+
+  <h2>What is in this article</h2>
+
+  <ol>
+    <li><strong>A little background</strong>, in plain words.</li>
+    <li><strong>The rule that flagged almost everything.</strong></li>
+    <li><strong>Finding a word inside a different word.</strong></li>
+    <li><strong>The marker that failed a right answer.</strong></li>
+    <li><strong>Two more ways to fire on everything.</strong></li>
+    <li><strong>The check that failed for the wrong reason.</strong></li>
+    <li><strong>The mirror image</strong>: checks that pass because they looked at nothing.</li>
+    <li><strong>Three tests before you trust a check</strong>, and a checklist you can copy.</li>
+  </ol>
+
+  <hr>
+
+  <h2>A little background</h2>
+
+  <p>My agent checks <strong>smart contracts</strong> for security bugs. A smart contract is a program that runs on a blockchain and often holds real money. A few words come up:</p>
+
+  <ul>
+    <li><strong>AI agent</strong>: a set of written instructions, plus a few small helper programs, that tell an AI model how to do a job step by step. Think of it as a very detailed recipe the AI follows.</li>
+    <li><strong>Check</strong>: any small automatic test that looks at something and answers yes or no. <em>Does this report say where the bug is? Is this answer right? Has anyone edited the code?</em> Some checks stop the run, some only warn, and some hand out points.</li>
+    <li><strong>Lead</strong>: a suspicion the agent writes down, like a detective's hunch. Most turn out wrong.</li>
+    <li><strong>Ranking</strong>: the agent cannot look at everything at once, so a points system decides which leads come first, the way a hospital decides which patients to see first.</li>
+    <li><strong>Stored value</strong>: a named number or setting the program keeps, like <code>totalAssets</code> (how much money the vault holds) or <code>owner</code> (who runs it). Picture the labelled boxes on a shelf.</li>
+  </ul>
+
+  <hr>
+
+  <h2>The rule that flagged almost everything</h2>
+
+  <p>In the article on generation loss I described a rule worth +15 points, <em>"this code handles money"</em>, that never fired once, because it asked for information under a label nothing wrote. A doorbell wired to a house that was never built. Here is what happened when I fixed it.</p>
+
+  <p>The rule needs to know which of the program's stored values hold money. My test vault has seven: <code>asset</code>, <code>feeBps</code>, <code>owner</code>, <code>paused</code>, <code>sharesOf</code>, <code>totalAssets</code> and <code>totalShares</code>. My first fix said: a value holds money if a money-shaped function, such as <code>deposit</code> or <code>withdraw</code>, touches it.</p>
+
+  <p>It flagged six of the seven, including <code>owner</code>, the administrator's address, and <code>paused</code>, an on/off switch. In a vault, almost everything is touched by a deposit or a withdrawal somewhere. The rule was technically true of nearly everything, and that made it useless. Its whole purpose was to move money-handling code to the front of the queue. When everything is at the front, there is no queue.</p>
+
+  <figure>
+    <img src="figures/04-urgent.png" alt="Two columns listing the vault's seven stored values. The first fix flags six of seven as money, including the admin's address and an on/off switch. Judging each value by its own name flags four of seven.">
+    <figcaption>The first fix flagged six of seven values as money, the admin address included. Judging each value by its own name flags four.</figcaption>
+  </figure>
+
+  <p><strong>Real-life version:</strong> marking every email "urgent". After a week, the urgent flag sorts nothing.</p>
+
+  <p>The fix was narrower: judge a value by its own name, not by who touches it. That flags four of the seven and leaves the settings alone. A test now fails if <code>owner</code> or <code>paused</code> is ever flagged again.</p>
+
+  <p>The habit I took from it: <strong>before trusting a rule, count how often it fires.</strong> I did that for the other rules in the same points system. One fired on just 1 of the 8 flows. Good: it picks something out. Two others fired on all 8, but they hand out points <em>per item found</em>, so a flow with more items still scores higher than one with fewer. A rule that fires everywhere is only a problem if it fires everywhere with the same strength.</p>
+
+  <blockquote><p><strong>In short:</strong> a flag that marks almost everything sorts nothing. Count how often a rule fires before you trust it.</p></blockquote>
+
+  <hr>
+
+  <h2>Finding a word inside a different word</h2>
+
+  <p>In 1996, people living in the English town of Scunthorpe found they could not sign up to AOL. Its filter had found a rude word hidden inside the name of their town. It is now known as the Scunthorpe problem, and my checks had it three times.</p>
+
+  <p>The setting: one version of my agent can write a plain-language guide to the code, so a person can learn it quickly. To test whether the guide actually teaches anything, a separate AI reads <em>only</em> the guide and answers a quiz. A marker then compares its answers with an answer key.</p>
+
+  <ul>
+    <li><strong>The marker</strong> gave a point if the key's answer appeared <em>anywhere</em> in the reader's answer. The key said <code>8</code>; an answer of <code>18</code> got the point. The key said <code>no</code>; an answer of <code>not sure</code> got the point. A reader could be wrong and still score full marks.</li>
+    <li><strong>A second check</strong> made sure the quiz did not give its own answers away, by testing that no answer appeared inside its question. One answer was <code>pause</code>. One question asked which functions change <code>paused</code>. Leak found, but nothing had leaked.</li>
+  </ul>
+
+  <figure>
+    <img src="figures/04-inside-words.png" alt="A table of three checks. 8 is found inside 18, no inside not sure, and pause inside paused. Matching contains gives wrong verdicts; matching whole words gives the right ones.">
+    <figcaption>Matching "contains" finds 8 inside 18, no inside not sure, and pause inside paused. Whole-word matching gets all three right.</figcaption>
+  </figure>
+
+  <p>I made the same mistake twice in the same session, which tells me this kind of mistake deserves a standing search, not a one-off fix. The fix is the same each time: <strong>match whole words or whole values, not any run of characters that happens to contain them.</strong></p>
+
+  <blockquote><p><strong>In short:</strong> "contains" is not "equals". A check that matches inside other words fires on things it was never meant to see.</p></blockquote>
+
+  <hr>
+
+  <h2>The marker that failed a right answer</h2>
+
+  <p>The first time the guide was tested for real, it failed: 43%, against a pass mark of 70%. The reader had missed 8 of 14 questions.</p>
+
+  <p>The tempting conclusion was that the guide was bad and needed rewriting. I looked at the eight misses first.</p>
+
+  <p><strong>Seven were the marker's fault.</strong> The key demanded the full technical name, something like <code>Vault.setFeeBps(uint256)</code>. The reader answered <code>setFeeBps</code>, which is correct. The marker was testing <em>copying</em>, not <em>understanding</em>.</p>
+
+  <p><strong>The eighth was the key's fault.</strong> The key said two of the flows touched the vault's total. They do not; the code is clear about it. The key had been built from the agent's own notes rather than from the code, and the notes were wrong. The guide, and the reader, had it right.</p>
+
+  <p>After fixing the marker, the <em>same answers</em> scored 93%. The only miss left was the question with the broken key.</p>
+
+  <figure>
+    <img src="figures/04-quiz-key.png" alt="Two of the eight misses. The key wanted a full technical name and the reader gave the short one, which is correct. In another, the key itself was wrong. A bar chart: 43% at first, 93% with the marking fixed, against a 70% pass mark.">
+    <figcaption>Seven misses were the marker's fault and one was the key's. The same answers scored 93% once the marking was fixed.</figcaption>
+  </figure>
+
+  <p><strong>Real-life version:</strong> a quiz whose answer key says "Paris, France", marking "Paris" wrong. And one question where the teacher's own key has a mistake in it.</p>
+
+  <p>A check that fails correct work is a check that fires on everything, in a different coat. If I had rewritten the guide to satisfy that marker, I would have made it worse: longer names, copied out, understood no better. The quiz now also warns when a key answer comes from notes that are known to disagree with each other, so a low score gets questioned before it gets believed.</p>
+
+  <blockquote><p><strong>In short:</strong> when a check fails, the first suspect is the check. Run it on something you already know is right.</p></blockquote>
+
+  <hr>
+
+  <h2>Two more ways to fire on everything</h2>
+
+  <p><strong>A check that reads its own instructions.</strong> I told this one in the first article. A scanner that checked a person's replies for words that would give away an answer also scanned the instructions printed above them, and the instructions quoted the very words it looked for. Every review ever written produced two warnings. It was a smoke alarm mounted above the toaster: it goes off every morning, so everyone learns to ignore it. A check must not read its own instructions.</p>
+
+  <p><strong>A rule that outlived its design.</strong> In the previous article I changed my agent so that every pass covers every angle. Two checks asked <em>"which angles does this pass own?"</em>. That was a sensible question when each pass owned different angles. After the change, every pass owns all six, so both checks would have fired on every flow from the second pass onward. I deleted them.</p>
+
+  <p><strong>Real-life version:</strong> an alarm on a "staff only" door, left switched on after the door became the main entrance. It goes off every time anyone walks in.</p>
+
+  <blockquote><p><strong>In short:</strong> a check can start firing on everything without its own code changing at all. When the design changes, measure every check again.</p></blockquote>
+
+  <hr>
+
+  <h2>The check that failed for the wrong reason</h2>
+
+  <p>Before a real run starts, one check makes sure nobody has edited the code being audited. That matters more than it sounds. The agent points at bugs by line number, and one edited line shifts every line number below it. Every location in every report would still look exact, and would point at the wrong line.</p>
+
+  <p>Two things went wrong with this check.</p>
+
+  <p><strong>The first was a false alarm.</strong> On that computer, one file in the codebase was a <em>shortcut</em>, a file that points to another file, and the version-control tool there could not read it, so it always reported that file as modified. The check would have refused to start every single run, and soon been ignored. So I told it to skip shortcut files.</p>
+
+  <p><strong>The second was in my own fix.</strong> To find file names, the check reads the version-control tool's status list, where each line starts with two code characters and then the file name: <code>&nbsp;M AGENTS.md</code>. The first character is a space, and that space is information. My code "tidied" the list by trimming spaces from the start, a very common habit. That shifted the first line along by one character, and the file name came out as <code>GENTS.md</code>.</p>
+
+  <p>There is no file called <code>GENTS.md</code>, so "skip shortcut files" found nothing to skip. The false alarm I had just fixed was back. And when I tested the check by editing a file on purpose, it refused to start, exactly as the test expected. It looked like it was working. Only the odd file name in its message gave it away.</p>
+
+  <figure>
+    <img src="figures/04-wrong-reason.png" alt="Two panels. What my code did: the status line loses its leading space, the file name is read as GENTS.md, no shortcut is recognised, and the check refuses to start. What it does now: the name is read as AGENTS.md, the shortcut is skipped, a clean copy starts and a real edit is refused.">
+    <figcaption>One missing leading space moved the file name by a letter, so no shortcut was recognised and the check refused to start.</figcaption>
+  </figure>
+
+  <p class="read-note">How to read this figure: the small blue box stands for a space. You do not need to know the tool. The point is that one missing space moved the file name by one letter.</p>
+
+  <p><strong>Real-life version:</strong> testing a smoke alarm by holding a match under it. It goes off, so the test passes. But it went off because your elbow was on the test button. The sensor is dead.</p>
+
+  <p>Two changes came out of it. The test now checks <em>which</em> file the check complained about, not just <em>that</em> it complained. And the test itself was tested: I put the trimming bug back on purpose, and the test failed, as it should.</p>
+
+  <blockquote><p><strong>In short:</strong> a check that fails for the wrong reason looks exactly like a check that works. Test what it fired on, and break the code on purpose to prove the test would notice.</p></blockquote>
+
+  <hr>
+
+  <h2>The mirror image: passing because it looked at nothing</h2>
+
+  <p>The opposite of crying wolf is the ticket inspector on an empty train: "All passengers had valid tickets." There were no passengers.</p>
+
+  <p>Two of my checks did this.</p>
+
+  <ul>
+    <li><strong>One inspected every lead file.</strong> In a new version, the agent named its files in a way the check's search did not match. It found zero files, printed <em>"nothing to check yet"</em>, and passed. My own tests caught this one while I was building.</li>
+    <li><strong>Another chose which rules to apply from each file's name.</strong> For the exact file name the agent's instructions told it to use, it found no rules. So it applied no rules, to any file, on every run of the version I had been using.</li>
+  </ul>
+
+  <p>And when I set up a trial run of a new version, three checks reported "pass" on zero files. It would have been easy to count them as good news. They were evidence of nothing.</p>
+
+  <figure>
+    <img src="figures/04-empty-train.png" alt="A train carriage with no passengers and an inspector whose report says invalid tickets: 0. Beside it, the two checks: one found zero files and passed; one applied no rules, every run.">
+    <figcaption>One check found zero files and passed. Another applied no rules at all, on every run.</figcaption>
+  </figure>
+
+  <p>The fix is boring and it works: <strong>every check reports how many things it looked at.</strong> Zero looked at means "not checked", not "passed". And a file the check cannot place is a failure that names itself, rather than a file that quietly goes unseen.</p>
+
+  <blockquote><p><strong>In short:</strong> a check that looks at nothing passes everything. Report how many things were checked, and treat zero as a failure.</p></blockquote>
+
+  <hr>
+
+  <h2>Three tests before you trust a check</h2>
+
+  <p>None of these involves reading the check's code. Every check above looked reasonable when read. All three tests involve <em>running</em> the check.</p>
+
+  <figure>
+    <img src="figures/04-three-tests.png" alt="Three cards. 1: count how often it fires; all on is suspect, some on is useful, none on is a question. 2: test it both ways; it must accept 18 for 18, reject 18 for 8, and ignore its own text. 3: check what it fired on; assert the file name, not the count, then put the bug back and watch the test fail.">
+    <figcaption>Count how often it fires, test it both ways, and check what it fired on.</figcaption>
+  </figure>
+
+  <p><strong>1. Count how often it fires.</strong> Run it on real inputs and count. If it fires on everything, or on nothing, suspect it. (The exception is a check that hands out points by amount. That one can fire everywhere and still rank things.)</p>
+
+  <p><strong>2. Test it both ways.</strong> Give it one input it must accept and one it must reject. Include the near misses: <code>8</code> and <code>18</code>, <code>pause</code> and <code>paused</code>. Include the check's own instructions. Run it on something you already know is right, and on something you know is wrong.</p>
+
+  <p><strong>3. Check what it fired on.</strong> Assert the name it reports, not just the count. Then put the bug back on purpose and make sure the test fails. A test that cannot fail is just another check that fires on nothing.</p>
+
+  <p>And for every check: <strong>report how many things it looked at.</strong> Zero is not a pass.</p>
+
+  <hr>
+
+  <h2>What this does not solve</h2>
+
+  <ul>
+    <li><strong>Firing on some things is not the same as firing on the right things.</strong> A check can pick out a third of its inputs and pick the wrong third. Only tests with known answers catch that.</li>
+    <li><strong>"Never fires" is a question, not a verdict.</strong> A check for a rare problem should usually be quiet. The point is to notice the silence and ask why, not to assume the worst.</li>
+    <li><strong>My samples were small.</strong> A test vault with seven stored values, a quiz with fourteen questions. Big enough to show these failures; too small to say how common they are.</li>
+    <li><strong>I found these by tripping over them.</strong> Each one turned up when I built something on top of the check, or used it for real. I cannot list the ones I have not tripped over yet.</li>
+  </ul>
+
+  <hr>
+
+  <h2>Checklist: before you trust a check</h2>
+
+  <ol>
+    <li><strong>Count how often it fires on real inputs.</strong> <em>Every email marked urgent.</em></li>
+    <li><strong>Match whole words and whole values, never "contains".</strong> <em>The Scunthorpe problem.</em></li>
+    <li><strong>Run it on an answer you know is right.</strong> <em>"Paris" marked wrong.</em></li>
+    <li><strong>Keep it from reading its own instructions.</strong> <em>The smoke alarm above the toaster.</em></li>
+    <li><strong>Measure every check again after a design change.</strong> <em>The staff door that became the main entrance.</em></li>
+    <li><strong>Assert what it fired on, and put the bug back to prove the test notices.</strong> <em>The elbow on the test button.</em></li>
+    <li><strong>Report how many things it looked at. Zero is not a pass.</strong> <em>The empty train.</em></li>
+  </ol>
+
+  <p>A check earns your trust only by being able to say both yes and no, and by saying each one for the right reason.</p>
+
+</article>
+</body>
+</html>

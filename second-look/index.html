@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  img { max-width: 100%; }
+</style>
+<title>The second look: how to prove an AI agent's next pass did something new</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one measured reading column on a cool survey-paper ground; figures break out past the text measure. */
+  :root {
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --fg: #14181d;
+    --muted: #5a6572;
+    --rule: #dde2e8;
+    --accent: #2f6fb0;
+    --new: #2d7a59;
+    --again: #a97112;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --measure: 36rem;
+    --step: 1.75rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111419;
+      --surface: #181c22;
+      --fg: #e7eaee;
+      --muted: #98a2ae;
+      --rule: #29303a;
+      --accent: #74abe2;
+      --new: #5cb88b;
+      --again: #d6a344;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111419;
+    --surface: #181c22;
+    --fg: #e7eaee;
+    --muted: #98a2ae;
+    --rule: #29303a;
+    --accent: #74abe2;
+    --new: #5cb88b;
+    --again: #d6a344;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 1.1875rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  article {
+    max-width: calc(var(--measure) + 10rem);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--step);
+  }
+  article > * { max-width: var(--measure); width: 100%; margin-inline: auto; min-width: 0; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 6.2vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .dek {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: clamp(1.15rem, 3.4vw, 1.4rem);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.4vw, 1.95rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 1.6rem 0 0;
+  }
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+    margin: 1rem 0 0;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  ul, ol { margin: 0; padding-left: 1.35rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  li { padding-left: 0.15rem; }
+  li::marker { color: var(--muted); }
+
+  blockquote {
+    margin: 0.4rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  blockquote p + p { margin-top: 0.7rem; }
+  blockquote strong { color: var(--fg); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  figure {
+    margin: 0.6rem 0;
+    max-width: calc(var(--measure) + 10rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--surface);
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: var(--measure);
+    margin-inline: auto;
+    text-align: center;
+  }
+  .read-note { color: var(--muted); font-style: italic; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    margin: 1.4rem 0;
+  }
+</style>
+
+</head>
+<body>
+<article>
+
+  <h1>The second look: how to prove an AI agent's next pass did something new</h1>
+
+  <p class="dek">I told my AI agent to go over the code three times. Then I asked a simple question: what did the second time do that the first did not? Nobody could answer. Not me, not the agent, and not one script in the pipeline.</p>
+
+  <figure>
+    <img src="figures/03-preview.png" alt="The second look: proving an AI agent's next pass did something new. Three small floor plans. Pass 1 searches eight squares. Pass 2 adds five new ones. Pass 3 walks only squares already searched: zero new. A second look only counts if it looks somewhere new.">
+    <figcaption>A second look only counts if it looks somewhere new. Pass 1 clears eight squares, pass 2 adds five, pass 3 adds none.</figcaption>
+  </figure>
+
+  <blockquote><p><strong>In short:</strong> "do it again" is one of the most common instructions in agent design: review your work, make another pass, iterate N times. But unless something measures what the next pass <em>added</em>, a second pass and a re-read look exactly the same. This article shows how I found out my agent's extra passes could not be measured, the three changes that made them measurable, the bugs I hit along the way, and what a real run taught me.</p></blockquote>
+
+  <hr>
+
+  <h2>The problem</h2>
+
+  <p>Lose your keys. Search the living room, and find nothing. Search the living room again, the same way, and you will probably find nothing again. That was not a second search. It was the first search, twice.</p>
+
+  <p>A real second search is <em>different</em>. You look under the cushions this time, or in the pockets of yesterday's coat. And if you search as a team, you do what search-and-rescue teams do: you shade in the squares on a map as you clear them, so the next sweep goes somewhere new.</p>
+
+  <p>My AI agent checks code for security bugs, and I had set it to make three passes over the code. I assumed each pass dug deeper than the last. When I finally asked <em>how</em> pass 2 differed from pass 1, the honest answer was: <strong>one sentence in its instructions, and nothing else.</strong> Nothing recorded what each pass did. Nothing checked that a later pass happened at all. A run that made one pass and a run that made three looked identical to every part of my pipeline.</p>
+
+  <figure>
+    <img src="figures/03-cover-which-is-which.png" alt="Two final notes for the same flow, from run A and run B, are identical. One run made one pass, the other made three, and nothing could tell them apart. Below, the whole mechanism: one sentence in the instructions, which a thorough first pass leaves with nothing to do.">
+    <figcaption>Two runs of the same flow, one pass and three, produce identical notes. Nothing in the pipeline could tell them apart.</figcaption>
+  </figure>
+
+  <p><strong>Why it matters:</strong></p>
+
+  <ul>
+    <li><strong>You pay for every pass.</strong> If pass 3 is a re-read, you are paying for nothing, and you cannot tell.</li>
+    <li><strong>"Look again" is everywhere.</strong> Review loops, retry loops, "think again" steps all assume the next round adds something. Few of them check.</li>
+    <li><strong>A re-read looks like progress.</strong> The wording of the notes changes, and it <em>feels</em> as if work happened.</li>
+  </ul>
+
+  <h2>Who this is for</h2>
+
+  <p>Anyone who builds an AI agent with a loop in it: "review and improve", "make N passes", "try again until it works". You do not need to know anything about security. My agent hunts bugs, but the problem is the same for any agent that is asked to look again.</p>
+
+  <h2>What is in this article</h2>
+
+  <ol>
+    <li><strong>A little background</strong>: what a "pass" is, in plain words.</li>
+    <li><strong>How I found out</strong>: the one sentence.</li>
+    <li><strong>Three changes that made passes measurable</strong>: photographs, angles and a search map.</li>
+    <li><strong>The bug I have to confess</strong>: my strongest check, hidden behind my weakest.</li>
+    <li><strong>A second design</strong>: a notebook of attacks already tried.</li>
+    <li><strong>What a real run taught me.</strong></li>
+    <li><strong>What counts as a "different" pass</strong>: a list you can reuse.</li>
+    <li><strong>What this does not prove</strong>, and a checklist you can copy.</li>
+  </ol>
+
+  <hr>
+
+  <h2>A little background</h2>
+
+  <p>My agent checks <strong>smart contracts</strong> for security bugs. A smart contract is a program that runs on a blockchain and often holds real money. A few words come up in this article:</p>
+
+  <ul>
+    <li><strong>AI agent</strong>: a set of written instructions, plus a few small helper programs, that tell an AI model how to do a job step by step. Think of it as a very detailed recipe the AI follows.</li>
+    <li><strong>Flow</strong>: one path a user can take through the program, such as <em>deposit</em> or <em>withdraw</em>. If the program is a house, a flow is one room. My agent searches room by room.</li>
+    <li><strong>Pass</strong>: one full search of every flow. Three passes means searching the whole house three times.</li>
+    <li><strong>Lead</strong>: a suspicion the agent writes down, like a detective's hunch: <em>"maybe this lets someone withdraw more than they put in."</em> Most leads turn out to be wrong.</li>
+    <li><strong>Location</strong>: the agent points at code like <code>Vault.sol:70</code>, meaning <em>line 70 of the file Vault.sol</em>. It works like a page and line number in a book.</li>
+    <li><strong>Checker</strong>: a small script that reads what the agent wrote and refuses to accept the work until certain rules are met. It is like a teacher who will not take the homework until every question has an answer. A checker is the one part of the pipeline that does not simply take the agent's word for it.</li>
+  </ul>
+
+  <hr>
+
+  <h2>How I found out</h2>
+
+  <p>I asked a plain question about my own agent: <em>when it makes its second pass over a flow, what makes that pass different from the first?</em></p>
+
+  <p>I expected an answer about depth. Instead, this was the entire mechanism, one sentence added to the agent's instructions:</p>
+
+  <blockquote><p><em>"Make 3 passes over the flows: pass 1 takes every flow to a first conclusion, and each later pass returns to the ones that ended OPEN."</em></p></blockquote>
+
+  <p>OPEN means the agent had not decided yet: the flow was neither a lead nor a dead end.</p>
+
+  <p>Three things were wrong with that sentence.</p>
+
+  <p><strong>1. Nothing recorded which pass did what.</strong> The agent kept one note per flow, and a later pass edited that same note. At the end there was one version, with no way to see what pass 1 had concluded and what pass 2 had changed.</p>
+
+  <p><strong>2. Nothing checked it.</strong> My checker had ten rules, and every one was about the final notes: every flow has a note, every note has an outcome, and so on. Not one mentioned the number of passes. The checker printed the number and never used it.</p>
+
+  <p><strong>3. The sentence cancelled itself.</strong> Pass 1 was already required to be exhaustive: every flow, from every angle. Passes 2 and 3 could only return to what pass 1 left OPEN, so the better pass 1 did its job, the less passes 2 and 3 had to do.</p>
+
+  <p><strong>Real-life version:</strong> a proofreader told to "read it three times, and the second and third times, look at the bits you weren't sure about." A careful proofreader is sure about everything after the first read. The next two reads are a coffee break you are paying for.</p>
+
+  <blockquote><p><strong>In short:</strong> "make three passes" was an intention, not a mechanism. The record could not show a second pass, the checker never looked for one, and the instruction left the second pass with nothing to do.</p></blockquote>
+
+  <hr>
+
+  <h2>Three changes that made passes measurable</h2>
+
+  <h3>1. Make each pass leave a record</h3>
+
+  <p>The note for each flow worked like a whiteboard: every pass wipes it and writes a new version. You can see the latest state, never the history.</p>
+
+  <p>So the first fix was a <strong>photograph of the whiteboard at the end of every pass</strong>: a frozen copy, saved separately, that nothing is allowed to overwrite. A small script then compares the photos in order and reports what each pass changed. On my test data it looked like this:</p>
+
+  <pre><code>pass 1 -&gt; pass 2   1 note edited;  OPEN 1 -&gt; 0
+pass 2 -&gt; pass 3   IDENTICAL - this pass changed nothing</code></pre>
+
+  <p>That second line answers the question I could not ask before, and it takes one command.</p>
+
+  <figure>
+    <img src="figures/03-whiteboard.gif" alt="Animation: one whiteboard for the deposit flow, rewritten in each pass, and a row of photographs, one per pass. Comparing the photos shows that pass 2 settled an open question, and pass 3 changed nothing.">
+    <figcaption>The note is rewritten each pass. Comparing the photographs shows pass 2 settled an open question and pass 3 changed nothing.</figcaption>
+  </figure>
+
+  <p>One mistake worth sharing: my first version also warned when the last photo matched the live notes. But a match is what <em>should</em> happen. <strong>A warning that fires when something is done right teaches you to ignore warnings</strong>, like a car that beeps when you <em>do</em> wear your seatbelt. It now says "as it should be".</p>
+
+  <h3>2. Give each pass a different job</h3>
+
+  <p>Photographs show <em>whether</em> a pass changed something. They do not make the passes <em>different</em>. For that, I borrowed the professional proofreader's trick: never read the same way twice. Read once for meaning. Read again backwards, word by word, for spelling, so the story cannot carry you along. Read a third time checking only the numbers.</p>
+
+  <p>So each pass got its own angle on the same flows:</p>
+
+  <ul>
+    <li><strong>everything, at the surface</strong>: every flow, every angle (the old pass 1)</li>
+    <li><strong>each step on its own</strong>: every point inside a flow, treated as its own small promise</li>
+    <li><strong>the arithmetic at the bottom</strong>: the calculations nobody looks at, tried with extreme values</li>
+    <li><strong>calls to outside code</strong>: whatever the flow hands to other programs, and in what order</li>
+    <li><strong>each person who can use it</strong>: the flow walked again as every kind of user who can start or steer it</li>
+    <li><strong>an angle nobody took yet</strong>: named by the agent, and not one an earlier pass already used</li>
+  </ul>
+
+  <p>At first that meant one angle per pass, so covering all six took six passes. That was too expensive: I wanted three passes, not six. So the angles were <strong>spread over however many passes I choose</strong>. With three passes, pass 1 covers the surface, pass 2 goes <em>down</em> (steps and arithmetic), and pass 3 goes <em>out</em> (outside calls, people, and a new angle). The checker now refuses a pass unless its notes name the right angles.</p>
+
+  <figure>
+    <img src="figures/03-angles.png" alt="Six angles: everything at the surface, each step on its own, the arithmetic at the bottom, calls to outside code, each person who can use it, and an angle nobody took yet. Below, how they are spread over 1, 3, 4 and 5 passes. With three passes, all six are covered.">
+    <figcaption>Six angles, spread over however many passes you choose. With three passes, all six are covered.</figcaption>
+  </figure>
+
+  <h3>3. Measure new ground, not new words</h3>
+
+  <p>Here I have to be honest about what came before. When I pushed on it, <em>have we actually built a way to measure that a pass found something new?</em>, the answer was no. Each note now carried a line, <em>"New this pass: …"</em>, but that is the agent describing its own work. A reworded note reads exactly like a new one. And comparing photos only proves a note <em>changed</em>. It does not prove the agent looked anywhere new.</p>
+
+  <p><strong>Real-life version:</strong> a student's second draft that rewrites every sentence but cites no new source. It is different, but it is not new research.</p>
+
+  <p>So novelty is now read off what the agent <em>reached</em>, not what it <em>said</em>. For each flow, a later pass must reach at least one thing that <strong>no earlier pass</strong> reached:</p>
+
+  <ul>
+    <li>a <strong>location</strong> (<code>file:line</code>) not yet cited for that flow, or</li>
+    <li>a <strong>step</strong> inside the flow not yet named, or</li>
+    <li>an <strong>end result</strong>, meaning a way the flow can finish, not yet claimed.</li>
+  </ul>
+
+  <p>"No earlier pass" means all of them together, not just the one before. A third pass that wanders back over ground the first pass covered has found nothing, even though its notes differ from the second pass's.</p>
+
+  <figure>
+    <img src="figures/03-search-grid.png" alt="Three grids of squares, each square a place in the code. Pass 1 reaches nine. Pass 2 reaches five new ones. Pass 3's note differs from pass 2's, but every square it reached, pass 1 had already reached: zero new.">
+    <figcaption>Pass 2 reaches five new squares. Pass 3's note differs from pass 2's, but every square it reached was already on the map.</figcaption>
+  </figure>
+
+  <p class="read-note">How to read this figure: blue is the first search, green is genuinely new ground, and amber is ground walked again. Grey squares are already on the map.</p>
+
+  <p><strong>Real-life version:</strong> the search-and-rescue map. A team does not report "we searched really hard". It reports which squares on the grid it covered. A sweep that only walks squares already shaded adds nothing to the map, however tired the team is.</p>
+
+  <p>There is an honest way out. If a flow truly has nothing left, the agent may write <em>"nothing new: &lt;reason&gt;"</em>. That satisfies the checker, and it is <strong>counted</strong>. If every flow says it on pass 3, then pass 3 bought nothing, and you have evidence, not a guess, for buying fewer passes next time.</p>
+
+  <p>The measure's first test failed, and the failure was the measure working: my made-up test data gave every flow the same "new" location, line 70, which two flows had already cited in pass 1. I fixed the test data, not the checker.</p>
+
+  <blockquote><p><strong>In short:</strong> photograph each pass, give each pass a different angle, and judge novelty by what the pass <em>reached</em> (new locations, steps or end results, compared with all earlier passes), not by what it says about itself.</p></blockquote>
+
+  <hr>
+
+  <h2>The bug I have to confess</h2>
+
+  <p>While building the checker, I wrote these two questions for each flow's note, in this order:</p>
+
+  <ol>
+    <li>Does the note have a "pass 2" line? If not, complain about the missing line and <strong>move on to the next note.</strong></li>
+    <li>Is the note identical to its photo from the last pass? If so, this flow was not worked at all.</li>
+  </ol>
+
+  <p>Question 2 was the strongest check I had. No wording can fake it: an untouched note is untouched. But look at which notes reach it. A note nobody touched in pass 2 <em>has no pass-2 line</em>, so it stops at question 1, gets a complaint about a missing line, and never reaches question 2. <strong>The check built to catch untouched notes could never see one.</strong></p>
+
+  <p>Worse, the complaint it did get could be fixed with one sentence. Add a line and the note is satisfied. The complaint it <em>should</em> have got could only be fixed with work.</p>
+
+  <figure>
+    <img src="figures/03-name-on-it.png" alt="Two flowcharts. In the order I wrote, a note without a pass-2 line is told to add the line and skipped, so it never reaches the identical-to-last-photo check. In the fixed order, the identical check is asked of every note first.">
+    <figcaption>Asked in the wrong order, the check built to catch untouched notes never reaches one. The fix is to ask it of every note first.</figcaption>
+  </figure>
+
+  <p><strong>Real-life version:</strong> a teacher collecting homework who first asks, <em>"Is your name on it?"</em> If not, the teacher says <em>"write your name on it"</em> and moves to the next student. A blank page never has a name on it, so the teacher never finds out the page is blank.</p>
+
+  <p>My own tests caught it before any real run. The fix was to ask the strongest question of every note, first, with no way around it. Even then, adding a single sentence makes a note "not identical", which is exactly why step 3 above, measuring new ground, was still needed.</p>
+
+  <blockquote><p><strong>In short:</strong> when you put checks in order, put the one that cannot be faked first. A cheap check that sends something back for a small fix can hide it from the strong check behind it.</p></blockquote>
+
+  <hr>
+
+  <h2>A second design: a notebook of attacks already tried</h2>
+
+  <p>A few weeks later I changed my mind about the angles. I wanted <strong>every pass to cover everything</strong>, with each later pass going deeper and trying <em>new attacks</em>, and with the agent knowing which attacks it had already tried.</p>
+
+  <p>That needs a different record: not "where did you look" but <strong>"what did you try"</strong>. So each flow got an <strong>attack notebook</strong>, with one line per attack: how it works, where it points, and how it ended. An attack ends as a lead, as <em>still open</em>, or as <em>dead, and here is why</em>.</p>
+
+  <p><strong>Real-life version:</strong> a safecracker's list of combinations already tried. At three in the morning you do not trust your memory. You write each one down, and you never dial one twice.</p>
+
+  <p>The checker reads the notebook and <strong>refuses a pass that repeats an attack</strong> already in it. It ignores differences in capitals, spacing and punctuation first, so a lightly edited copy does not slip through. Notice the difference in strictness: a missing photograph is only a warning, because it is a missing <em>record</em>. A repeated attack is a failure, because it is missing <em>work</em>.</p>
+
+  <figure>
+    <img src="figures/03-attack-notebook.png" alt="A notebook page for the deposit flow. Each row is an attack, where it points, and how it ended: dead with a reason, still open, or a lead. A pass-3 attack that repeats pass 2's is refused. Two rules below: the notebook is the record, and a concluded entry is never erased.">
+    <figcaption>One row per attack, where it points, and how it ended. A pass-3 attack that repeats pass 2's is refused.</figcaption>
+  </figure>
+
+  <p>Building it taught me two rules that every lab notebook already follows.</p>
+
+  <p><strong>1. The notebook, not the whiteboard, is the record.</strong> The agent's working note is still edited in place, so at pass 2 it still holds all of pass 1's attacks. My first version copied the note into the notebook at the end of each pass, and so copied pass 1's attacks in again as if they were new. The notebook itself has to decide what is already written.</p>
+
+  <p><strong>2. Never erase a concluded entry.</strong> In one test, a later pass restated an old attack with a worse reason for why it died, and my first version quietly replaced the careful reason with the sloppy one. Now a concluded attack is never overwritten. Only a <em>still open</em> attack can be settled later. A later pass that disagrees with a dead end gets a warning, and has to write its disagreement as a new attack.</p>
+
+  <p>The <em>dead, and here is why</em> lines turned out to be useful in their own right. At the end of the run, one final review reads every flow's notebook with an attacker's mindset. To that reviewer, <em>"dead because the check at line 84 holds"</em> is a door with a named lock on it, which is exactly where to push next.</p>
+
+  <p>Another version of my agent, built later, added two more rules for each pass:</p>
+
+  <ul>
+    <li><strong>Repeating a pattern is allowed if you name the neighbours you checked.</strong> A bug in one place usually has relatives nearby. <strong>Real-life version:</strong> find woodworm in one floorboard and you check the boards next to it. The agent may say "same kind of problem as pass 1", but only if it names which neighbouring spots it then checked.</li>
+    <li><strong>Stopping early is allowed and counted, and never punished.</strong> The number of passes is a ceiling, not a quota. <strong>Real-life version:</strong> give traffic police a ticket quota and you get tickets that should never have been written. An agent forced to produce a "new attack" every pass will invent one. An honest "nothing left here" is worth more.</li>
+  </ul>
+
+  <p>One small naming lesson came with it. My first draft let pass 1 label its pattern <code>NEW</code>, so a real repeat in pass 2 had nothing to match against. It was like labelling leftovers "today": by tomorrow the label tells you nothing. A pattern now always gets a real name.</p>
+
+  <p>None of this is free. Covering every angle on every pass means more work per pass. I estimated the bug-hunting stage at roughly <strong>2.5 to 3 times</strong> the cost of the old design for the same number of passes.</p>
+
+  <blockquote><p><strong>In short:</strong> if each pass covers everything, keep a notebook of attacks tried, refuse repeats, never erase a concluded entry, and let the agent stop honestly when nothing is left.</p></blockquote>
+
+  <hr>
+
+  <h2>What a real run taught me</h2>
+
+  <p>Everything above was first tested on made-up data, which is where most of the bugs came out. Then the agent ran on a real codebase, at three passes. Two things from that run belong in this article.</p>
+
+  <p><strong>First, before the run.</strong> The codebase was in a different programming language from the one my agent started with, and the part that reads locations in the agent's notes only recognised the old language's file ending. Every location in the new language read as <em>no location at all</em>. The novelty measure would never have seen a single new location, on any pass, ever. <strong>Real-life version:</strong> a search team's GPS tracker that does not work in the forest. Every evening the map says the team never left the car park. A novelty measure is only as good as the parts that read the agent's notes. (The previous article is about this kind of quiet loss.)</p>
+
+  <p><strong>Second, during the run.</strong> I had built the photographs as receipts, proof that each pass happened. In the real run they turned out to be more than that. After the third pass, the agent's live notes were missing <strong>two leads</strong> written during the later passes. Those two leads existed only in the photographs.</p>
+
+  <figure>
+    <img src="figures/03-photo-saved.png" alt="On the left, the live notes after pass 3: six leads, and two dashed slots marked missing. On the right, the photograph taken at the end of pass 3, which still holds the two missing leads. An arrow marks them as recovered.">
+    <figcaption>After pass 3 the live notes had lost two leads. The photograph taken at the end of that pass still held them.</figcaption>
+  </figure>
+
+  <p>Nobody noticed at the time. It came to light later, while I was chasing a different problem: the attack notebook still named both leads, and a cross-check between the notebook and the list of leads flagged the mismatch. The pipeline now recovers leads from the photographs whenever the live notes have lost them.</p>
+
+  <p><strong>Real-life version:</strong> the photo of the whiteboard you took before the cleaners came in. You took it to show your work. It turned out to be the only copy.</p>
+
+  <p>Neither lead has been judged yet, so I cannot tell you whether they are real bugs. What I can tell you is that a later pass wrote them, and that without the photographs they would have been lost for good.</p>
+
+  <blockquote><p><strong>In short:</strong> a novelty measure depends on reading the agent's notes correctly, and the per-pass photographs are not just bookkeeping. On a real run, they were the only copy of later-pass work.</p></blockquote>
+
+  <hr>
+
+  <h2>What counts as a "different" pass</h2>
+
+  <p>The most reusable thing to come out of all this is a definition. A later pass is <strong>not</strong> different just because it tries other input values, calls the same functions with other settings, describes the same problem in other words, or reaches the same result through a second, trivially different door.</p>
+
+  <p>A pass <strong>is</strong> different when it changes <em>what is being attacked</em>. My agent's instructions name nine ways to do that:</p>
+
+  <ul>
+    <li>what changes in the stored data</li>
+    <li>the order in which things happen</li>
+    <li>how calls are combined</li>
+    <li>where the code trusts someone else</li>
+    <li>what the attacker is able to do</li>
+    <li>how the code depends on outside code</li>
+    <li>how a rule that should always hold gets broken</li>
+    <li>the money incentives: prices, fees, rewards</li>
+    <li>timing: what changes between one moment and the next</li>
+  </ul>
+
+  <p>A pass also counts if it picks up exactly what the previous pass left open. Two moves always count: <strong>push what you found to its worst version</strong> (a nuisance bug may hide a theft), and <strong>go back to every spot where you found something and attack its other branches.</strong></p>
+
+  <p>Here is an illustration. Take a simple vault where people deposit money, with a maximum deposit (a "cap") that the owner can change.</p>
+
+  <ul>
+    <li><strong>Pass 1</strong> asks whether the cap check can be forced to block everyone, or skipped. It leaves one question open: what happens when the cap is zero?</li>
+    <li><strong>Pass 2</strong> changes the <strong>timing</strong>. What if the cap changes between the moment you check what your deposit will get you and the moment the deposit goes through?</li>
+    <li><strong>Pass 3</strong> changes <strong>what the attacker can do</strong>. Can two ordinary users, with no special powers, cause the same problem just by ordering their deposits around each other? Passes 1 and 2 both needed the owner to act. This one does not, so it survives the objection "the owner is trusted", which would kill either of the others.</li>
+  </ul>
+
+  <p>Each pass is a different attack, not a better-worded version of the first.</p>
+
+  <hr>
+
+  <h2>What this does not prove</h2>
+
+  <ul>
+    <li><strong>New ground is not valuable ground.</strong> The measure can tell that a pass reached a new location, not whether that location mattered. An agent can cite a new line without really looking at it. The measure is a floor, not a judgement of quality.</li>
+    <li><strong>The notebook catches copies, not paraphrases.</strong> An attack written twice is refused. The same attack in different words is not; that is what the new-ground measure is for.</li>
+    <li><strong>The pattern-and-neighbours rules have never met a real run.</strong> They were tested only on examples I wrote by hand.</li>
+    <li><strong>I do not yet know whether pass 3 pays for itself.</strong> One real run produced two unjudged leads from the later passes. That is a reason to keep measuring, not a result.</li>
+    <li><strong>Recording an angle is not thinking it.</strong> A checker can force the agent to <em>record</em> a new angle, not to <em>think</em> one. What it does is make the difference visible, and that was the part I could not see before.</li>
+  </ul>
+
+  <hr>
+
+  <h2>Checklist: if your agent has a loop in it</h2>
+
+  <ol>
+    <li><strong>Ask what the second round does that the first did not.</strong> <em>If the answer is a sentence in the prompt, you have an intention, not a mechanism.</em></li>
+    <li><strong>Make sure the first round cannot use up the second round's job.</strong> <em>The proofreader who is sure of everything after one read.</em></li>
+    <li><strong>Freeze a copy at the end of every round.</strong> <em>Photograph the whiteboard.</em></li>
+    <li><strong>Give each round a different angle, or keep a list of what was already tried.</strong> <em>Read it backwards. The safecracker's list.</em></li>
+    <li><strong>Measure novelty by what the round reached, against all earlier rounds,</strong> not by what it says about itself. <em>The search map.</em></li>
+    <li><strong>Put the check that cannot be faked first.</strong> <em>The blank page with no name.</em></li>
+    <li><strong>Count honest "nothing left" answers, and never set a quota.</strong> <em>The ticket quota.</em></li>
+    <li><strong>Check that your measure can read the agent's notes at all,</strong> especially after a move to a new language. <em>The GPS in the forest.</em></li>
+  </ol>
+
+  <p>A loop that cannot show what its last round added is not iterating. It is re-reading, and you are paying for every page.</p>
+
+</article>
+</body>
+</html>

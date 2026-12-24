@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  img { max-width: 100%; }
+</style>
+<title>Not proven: why my AI agent saw the bug and said nothing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one measured reading column on a cool survey-paper ground; figures break out past the text measure. */
+  :root {
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --fg: #14181d;
+    --muted: #5a6572;
+    --rule: #dde2e8;
+    --accent: #2f6fb0;
+    --new: #2d7a59;
+    --again: #a97112;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --measure: 36rem;
+    --step: 1.75rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111419;
+      --surface: #181c22;
+      --fg: #e7eaee;
+      --muted: #98a2ae;
+      --rule: #29303a;
+      --accent: #74abe2;
+      --new: #5cb88b;
+      --again: #d6a344;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111419;
+    --surface: #181c22;
+    --fg: #e7eaee;
+    --muted: #98a2ae;
+    --rule: #29303a;
+    --accent: #74abe2;
+    --new: #5cb88b;
+    --again: #d6a344;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 1.1875rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  article {
+    max-width: calc(var(--measure) + 10rem);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--step);
+  }
+  article > * { max-width: var(--measure); width: 100%; margin-inline: auto; min-width: 0; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 6.2vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .dek {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: clamp(1.15rem, 3.4vw, 1.4rem);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.4vw, 1.95rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 1.6rem 0 0;
+  }
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+    margin: 1rem 0 0;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  ul, ol { margin: 0; padding-left: 1.35rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  li { padding-left: 0.15rem; }
+  li::marker { color: var(--muted); }
+
+  blockquote {
+    margin: 0.4rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  blockquote p + p { margin-top: 0.7rem; }
+  blockquote strong { color: var(--fg); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  figure {
+    margin: 0.6rem 0;
+    max-width: calc(var(--measure) + 10rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--surface);
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: var(--measure);
+    margin-inline: auto;
+    text-align: center;
+  }
+  .read-note { color: var(--muted); font-style: italic; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    margin: 1.4rem 0;
+  }
+</style>
+
+</head>
+<body>
+<article>
+
+  <h1>Not proven: why my AI agent saw the bug and said nothing</h1>
+
+  <p class="dek">My agent rediscovered 1 of 22 known bugs in a codebase humans had already audited. Most of the other 21 it had not missed. It had seen them, written the right suspicion down in its own words, and then filed it under "maybe".</p>
+
+  <figure>
+
+    <img src="figures/05-preview.png" alt="Not proven: why an AI agent saw the bug and said nothing. Three verdict stamps on a desk. GUILTY and NOT GUILTY are clean and barely used. NOT PROVEN is worn smooth from use, its ink pad empty. A verdict that decides nothing is the cheapest one to reach.">
+
+    <figcaption>A verdict that decides nothing is the cheapest one to reach.</figcaption>
+
+  </figure>
+
+  <blockquote><p><strong>In short:</strong> an agent that hunts for problems has to finish by deciding something: this is real, or this is not. Mine had a third option it could always reach instead, and it reached it almost every time. This article is about where findings go to die, why "I looked at the right thing" is not a finding, and the five things I now make a verdict contain before I will count it.</p></blockquote>
+
+  <hr>
+
+  <h2>The problem</h2>
+
+  <p>Scotland had three verdicts in its criminal courts for nearly three hundred years: guilty, not guilty, and <strong>not proven</strong>. Not proven acquits the accused, exactly as not guilty does. Nothing happens next. But it leaves a stain, and it lets a jury avoid the harder question. Scottish lawyers called it <em>the bastard verdict</em>, and the country finally voted to get rid of it.</p>
+
+  <p>The reason it survived so long is the reason my agent loved it. It is the cheapest verdict to reach. You do not have to be convinced of innocence. You do not have to be convinced of guilt. You only have to be unconvinced, which takes no work at all.</p>
+
+  <p>My agent hunts for security bugs. Its whole job is to end with a decision: <em>this is a real problem, and here is the proof</em>, or <em>this is not a problem, and here is why</em>. What it actually produced, over and over, was a third thing: a careful note describing a suspicious area, filed on a list, decided by nobody.</p>
+
+  <figure>
+
+    <img src="figures/05-maybe-pile.gif" alt="An animation: leads arrive one after another and drop into one of three trays. CONFIRMED and REJECTED stay nearly empty. The MAYBE tray fills until the pile hides the label.">
+
+    <figcaption>Eight leads, three trays. Six of the eight were decided by nobody, and each one still reads like a finding.</figcaption>
+
+  </figure>
+
+  <p><strong>Why it matters:</strong></p>
+
+  <ul>
+
+    <li><strong>A parked finding reads like a finding.</strong> It has a location, a mechanism and a worried paragraph. Only the verdict is missing, and that is the only part a reader needs.</li>
+
+    <li><strong>It fails in the flattering direction.</strong> "Needs further review" sounds diligent. "Wrong" sounds like a mistake. An agent that never commits is never provably wrong.</li>
+
+    <li><strong>You cannot count it.</strong> A run that parks 40 suspicions and a run that parks 4 cannot be compared, because neither has said anything.</li>
+
+  </ul>
+
+  <h2>Who this is for</h2>
+
+  <p>Anyone whose agent ends by making a judgement: graders, classifiers, triage bots, review agents, anything that sorts its own output into good and bad. You do not need to know anything about security. The bug-hunting is the setting; the failure is about the verdict.</p>
+
+  <h2>What is in this article</h2>
+
+  <ol>
+
+    <li><strong>A little background</strong>, in plain words.</li>
+
+    <li><strong>The number, and why it was not what I assumed.</strong></li>
+
+    <li><strong>Where findings go to die.</strong></li>
+
+    <li><strong>It wrote the answer down and missed anyway.</strong></li>
+
+    <li><strong>Proving the mechanism is not proving the harm.</strong></li>
+
+    <li><strong>A test nobody ran.</strong></li>
+
+    <li><strong>Moving the goalposts to meet the arrow.</strong></li>
+
+    <li><strong>Letting the machine overrule the reasoning.</strong></li>
+
+    <li><strong>What a verdict has to contain</strong>, and a checklist you can copy.</li>
+
+  </ol>
+
+  <hr>
+
+  <h2>A little background</h2>
+
+  <p>My agent checks <strong>smart contracts</strong> for security bugs. A smart contract is a program that runs on a blockchain and often holds real money. A few words come up:</p>
+
+  <ul>
+
+    <li><strong>AI agent</strong>: a set of written instructions, plus a few small helper programs, that tell an AI model how to do a job step by step. Think of it as a very detailed recipe the AI follows.</li>
+
+    <li><strong>Lead</strong>: a suspicion the agent writes down, like a detective's hunch. Most turn out wrong, which is normal and fine. What matters is that each one gets finished.</li>
+
+    <li><strong>Verdict</strong>: the end of a lead. Mine has three: <em>confirmed</em>, <em>disproved</em>, and <em>inconclusive</em>.</li>
+
+    <li><strong>Watchlist</strong>: where an inconclusive lead goes. It is meant to be a queue. It behaves like a drawer.</li>
+
+    <li><strong>Proof of concept</strong>, or <strong>PoC</strong>: a small test program that tries to carry out the attack. If it runs and the bad thing happens, the lead is confirmed. It is the difference between saying a lock can be picked and picking it.</li>
+
+    <li><strong>Harm</strong>: the thing a user actually loses. Not the mechanism, the consequence.</li>
+
+  </ul>
+
+  <hr>
+
+  <h2>The number, and why it was not what I assumed</h2>
+
+  <p>To find out whether the agent is any good, you point it at code that humans have already audited, where the real bugs are known. (Keeping it away from the written answers is a whole separate problem, and the first article in this series is about that.) The set I used had <strong>22</strong> known bugs rated High or Medium.</p>
+
+  <p>The agent proved <strong>1</strong>.</p>
+
+  <p>It also found one real problem that was not on the human list at all, which the scoring cannot credit and which I mention because it is the kind of detail that gets quietly dropped.</p>
+
+  <p>My first assumption was that the agent had not looked in the right places. That assumption was wrong, and finding out it was wrong is the reason this article exists. I wrote one postmortem per missed bug, and the pattern across them was not a coverage problem. The agent had been in the right area, in the right file, often with the right words on the page. What it had not done was finish.</p>
+
+  <p>Exactly one of the 22 was a true coverage miss, where no stage ever looked at the code in question. One. The other twenty were seen and parked.</p>
+
+  <figure>
+
+    <img src="figures/05-one-of-22.png" alt="22 squares, one per known bug. One is green and marked proven. One is grey and marked never seen. The remaining twenty are amber: seen, written down, never decided. Below, a caption: the gap was not coverage, it was closure.">
+
+    <figcaption>One proven, one never seen, twenty seen and parked. The gap was not coverage.</figcaption>
+
+  </figure>
+
+  <p><strong>Real-life version:</strong> a detective's case file, thick with notes, photographs and a named suspect, that was never sent to the prosecutor. The work happened. The decision did not.</p>
+
+  <blockquote><p><strong>In short:</strong> before you conclude your agent is not looking hard enough, check whether it is looking and then failing to decide. Those need opposite fixes.</p></blockquote>
+
+  <hr>
+
+  <h2>Where findings go to die</h2>
+
+  <p>My pipeline has a list for leads that are suspicious but not settled. It was designed as a queue: things land there, and later something comes back for them.</p>
+
+  <p>Nothing came back for them. There was no step whose job was to empty that list, no limit on how long something could sit on it, and no count of how full it was getting. A lead placed there was finished, in practice, while looking unfinished. And because the list was described in the design as a queue, every review I did of my own pipeline read it as a queue too.</p>
+
+  <p>The honest fix was not to delete the list. Some leads really are undecided when the run ends, and pretending otherwise just moves the lie. The fix was to make the list <strong>cost something</strong>: it reports its own length, every entry names what specific piece of evidence would settle it, and a run that ends with more parked than decided says so at the top of its output rather than in a file nobody opens.</p>
+
+  <p><strong>Real-life version:</strong> the pending tray on a desk. It is not a queue because nothing takes things out of it. It is a place where paper goes to stop being your problem.</p>
+
+  <blockquote><p><strong>In short:</strong> a "revisit later" list with no step that revisits it, no limit and no count is not a queue. It is a drawer, and work put in it is work abandoned.</p></blockquote>
+
+  <hr>
+
+  <h2>It wrote the answer down and missed anyway</h2>
+
+  <p>Two of the misses still bother me, because in both the agent had written down the right thing.</p>
+
+  <p><strong>The first was a packed-together block of numbers.</strong> Several separate values are squeezed into one storage slot to save space, and each one has to be masked off at the right width when it is read or written. The real bug was that one mask was the wrong length, so updating one value quietly wiped two others.</p>
+
+  <p>My agent's own notes, from an early stage, list that block as a risky area and name the hazard: <em>mask-width drift</em>. That is the bug, in two words, written before any of the later stages ran. But it stayed a family of concerns, a general worry about a general area. It never became one testable claim about one mask. So nothing downstream had anything to test, and the general worry travelled all the way to the end as a general worry.</p>
+
+  <p><strong>The second was a helper account that holds money.</strong> The code creates a small secondary contract to receive fees. The real bug was that this contract's setup function could be called a second time, letting someone reset who controlled it and then empty it.</p>
+
+  <p>The agent's first stage looked straight at the function that creates this helper and recorded, in plain words, that <em>the deployment was not validated</em>. Then it classified the helper as infrastructure rather than as a thing that holds money, so it never entered the list of contracts to be examined. Every later stage worked from that list.</p>
+
+  <p>In both cases the agent said the right thing in a sentence and then filed the sentence somewhere nothing reads.</p>
+
+  <figure>
+
+    <img src="figures/05-wrote-it-down.png" alt="Two pairs. On the left, the agent&#x27;s own note saying mask-width drift; on the right, the human finding that the mask length is wrong. Below, the agent&#x27;s note that deployment was not validated, beside the human finding that the setup function can be called twice.">
+
+    <figcaption>The agent's own notes, beside the finding a human reported. Both times it had written the right thing down.</figcaption>
+
+  </figure>
+
+  <p><strong>Real-life version:</strong> the witness statement that is in the file, properly typed, and that nobody followed up because it was filed under general background rather than under suspects.</p>
+
+  <p>The thing I had been measuring was whether the agent <em>noticed</em>. It noticed both. What decides a case is whether a noticing becomes a claim narrow enough to be wrong.</p>
+
+  <blockquote><p><strong>In short:</strong> "the agent mentioned it" is not coverage. A worry about an area cannot be tested. Only a claim about one specific thing can be, and the step that turns the first into the second is where my misses actually happened.</p></blockquote>
+
+  <hr>
+
+  <h2>Proving the mechanism is not proving the harm</h2>
+
+  <p>When the agent does write a test, the test has to prove the right thing, and for a long time mine did not.</p>
+
+  <p>Three examples of tests that passed and proved nothing:</p>
+
+  <ul>
+
+    <li><em>"The liquidation function can be called while the market is still active."</em> That proves a function can be called.</li>
+
+    <li><em>"This setting can be set to zero."</em> That proves a setting has a setter.</li>
+
+    <li><em>"The callback fires."</em> That proves a callback fires.</li>
+
+  </ul>
+
+  <p>Every one of those is a step on the way to a bug. None of them is a bug. A bug is somebody worse off: <em>the claimant receives 15% less than their share</em>, <em>the withdrawal reverts permanently once the setting is zero</em>, <em>the attacker takes out 1.5 times what they put in</em>.</p>
+
+  <p>The rule I settled on is blunt, and it goes in before the test is written: <strong>say in one sentence what the victim loses, then write a test that asserts exactly that.</strong> If I cannot write the sentence, I do not yet have a finding, and no amount of test-writing will produce one. If the test asserts the loss and the loss does not happen, the lead is disproved, which is a real result and a good day.</p>
+
+  <figure>
+
+    <img src="figures/05-mechanism-vs-harm.png" alt="Two test results side by side. Left, marked mechanism: the call succeeded, with a green tick and the note proves nothing. Right, marked harm: the claimant received 15% less than their share, with the shortfall shown as a number.">
+
+    <figcaption>The same finding, tested two ways. One proves a function can be called; the other proves a loss.</figcaption>
+
+  </figure>
+
+  <p><strong>Real-life version:</strong> proving a window can be opened from outside, and calling it a burglary. The window matters only if something left through it.</p>
+
+  <blockquote><p><strong>In short:</strong> a passing test is worth nothing until you check what it asserted. Write down the harm in one sentence first, and make the test assert that sentence.</p></blockquote>
+
+  <hr>
+
+  <h2>A test nobody ran</h2>
+
+  <p>This one is embarrassing because it is so simple.</p>
+
+  <p>A written test is not evidence. It is a plan for getting evidence. Mine were being written, recorded as written, and counted as supporting the finding, without anyone running them. The run would end with a tidy list of tests and no results.</p>
+
+  <p>It fails in the flattering direction again: a file full of test code looks more like work than a single line saying <em>could not run this, no build environment</em>. But the second line is information and the first is not.</p>
+
+  <p>So "written" and "ran" became different states, and the second is the only one that counts toward a verdict. If a test genuinely cannot be run, the run has to name which blocker applied, from a fixed short list, rather than leaving the field empty. An empty field used to read as success. A named blocker reads as what it is, and after a few runs you can see which blocker keeps coming up.</p>
+
+  <p><strong>Real-life version:</strong> a fire drill written into the calendar and never held. The calendar looks identical either way.</p>
+
+  <blockquote><p><strong>In short:</strong> writing the test and running the test are different events. Record them separately, and make an unrun test name its blocker instead of leaving a blank.</p></blockquote>
+
+  <hr>
+
+  <h2>Moving the goalposts to meet the arrow</h2>
+
+  <p>Once the tests actually ran, they started failing, which is the point. Then I found a subtler problem, in the part that lets the agent have a second attempt.</p>
+
+  <p>Giving one retry is reasonable: the first attempt often fails because the setup was wrong, not because the bug is absent. But a retry invites something I had not planned for. A second attempt that tests a <em>different function</em>, or asserts a <em>different harm</em>, can be made to pass easily. The test goes green, the finding is marked proven, and nothing about the original claim was ever tested.</p>
+
+  <p>The fix was to pin the retry down. The second attempt may change the setup and the inputs. It may not change the function under test, and it may not change the harm it asserts. Change either, and whatever comes out is no longer proof of the original claim, and is recorded as something weaker.</p>
+
+  <figure>
+
+    <img src="figures/05-goalposts.png" alt="Two attempts at the same finding. Attempt 1 points at function A and fails. Attempt 2 points at function B and passes, with the pass crossed out. Below, the fixed rule: same function, same harm, setup may change.">
+
+    <figcaption>A retry may change the setup. It may not change the function under test or the harm it asserts.</figcaption>
+
+  </figure>
+
+  <p><strong>Real-life version:</strong> firing the arrow, then painting the target around wherever it landed. A bullseye every time, and no information about your aim.</p>
+
+  <blockquote><p><strong>In short:</strong> if you allow a retry, fix what the retry is not allowed to change. A retry free to change the question will always find a question it can answer.</p></blockquote>
+
+  <hr>
+
+  <h2>Letting the machine overrule the reasoning</h2>
+
+  <p>The last change is the one I would keep if I could keep only one.</p>
+
+  <p>Some of my checks decide things by reading the code: matching shapes, replicating the arithmetic, comparing what a caller expects against what a function returns. They are fast, they need no build, and they are right often enough to be useful. Others decide things by compiling the contract and running the attack for real. Those are slow and often cannot run at all.</p>
+
+  <p>They disagree. And when they disagree, the reading-the-code check is the one that is wrong, because the other one <em>ran</em>.</p>
+
+  <p>So the running check wins, always, including when it is the one delivering bad news. One of my patterns had read a packed storage slot and confirmed harm on the arithmetic; the real test, compiled and executed, showed no loss. The finding was demoted to rejected, with the test's output cited as the reason. That correction only happens if the order of authority is settled in advance, because in the moment there is always a story available for why the test setup must be wrong.</p>
+
+  <p>The rejected lead is kept, with its evidence, rather than deleted. A list of things that turned out not to be bugs is worth having: it stops the same lead being re-raised every run, and when a disproof later turns out to be wrong, there is something to go back to.</p>
+
+  <figure>
+
+    <img src="figures/05-runtime-wins.png" alt="Two verdicts on one finding. The source-reading check says confirmed harm. The compiled test says disproved. An arrow shows the finding demoted to rejected, citing the test output, and filed in a disproof ledger rather than deleted.">
+
+    <figcaption>When the source-reading check and the compiled test disagree, the one that ran wins.</figcaption>
+
+  </figure>
+
+  <p><strong>Real-life version:</strong> the blood test and the hunch. When they disagree, the hunch was wrong, and that is what the blood test is for.</p>
+
+  <blockquote><p><strong>In short:</strong> rank your sources of evidence before they conflict. Something that actually ran beats something that was reasoned about, and the ranking only helps if it was fixed in advance.</p></blockquote>
+
+  <hr>
+
+  <h2>What a verdict has to contain</h2>
+
+  <p>The thing that finally moved the number was not a better bug-finder. It was refusing to let a lead finish without naming its own proof.</p>
+
+  <p>Every lead now has to carry two things before it may be closed: <strong>what kind of proof would settle it</strong>, and <strong>the concrete starting material for that proof</strong>, such as the actual numbers, the actual sequence, or the actual two code locations to compare. Five kinds cover almost everything mine produces:</p>
+
+  <ul>
+
+    <li><strong>follow the value to where it lands</strong>: trace the path to the exact place the loss happens</li>
+
+    <li><strong>the numbers at the edge</strong>: the specific boundary values, written out</li>
+
+    <li><strong>replay the formula</strong>: run the calculation and compare it with what the code does</li>
+
+    <li><strong>before and after</strong>: the sequence of events, in order, with the state at each step</li>
+
+    <li><strong>who is acting</strong>: which actor, with which permissions, at which step</li>
+
+  </ul>
+
+  <p>A lead that cannot name one of these is not a weak finding. It is not yet a finding. That sounds harsh, and it is the only rule here that reliably converted careful notes into decided cases.</p>
+
+  <blockquote><p><strong>In short:</strong> make every lead name the proof that would settle it, and supply the concrete material for that proof. A lead that cannot is not a finding yet.</p></blockquote>
+
+  <hr>
+
+  <h2>What this does not solve</h2>
+
+  <ul>
+
+    <li><strong>The number is still 1.</strong> Everything in this article is a change to how verdicts are reached. I have not yet re-run the whole benchmark to find out what it does to the score, and a fix that is obviously right on paper is exactly the kind I have been wrong about before.</li>
+
+    <li><strong>Deciding faster is not deciding correctly.</strong> A pipeline that refuses to park things will confirm and reject more. Some of those will be wrong in both directions, and the previous article is about how hard it is to tell whether a check is right.</li>
+
+    <li><strong>My proof patterns were written with the answers in hand.</strong> The deterministic checks were generalised from bugs I already knew about in this one codebase. They will do better on bugs that look like those than on bugs that do not, and I cannot tell you by how much.</li>
+
+    <li><strong>The two recovered leads are still undecided.</strong> The previous article ended with two leads found only in a per-pass snapshot. At the time of writing they have not been judged, which makes them, fairly, items on exactly the kind of list this article is about.</li>
+
+    <li><strong>Three verdicts may still be the right number.</strong> Scotland had a real argument about this for three centuries. My claim is narrow: if the third verdict is free to reach, it will be reached, so it has to cost something.</li>
+
+  </ul>
+
+  <hr>
+
+  <h2>Checklist: if your agent judges its own output</h2>
+
+  <ol>
+
+    <li><strong>Check whether your misses were never seen or seen and parked.</strong> <em>The case file nobody sent to the prosecutor.</em></li>
+
+    <li><strong>Count what is on the "revisit later" list, and give it a step that empties it.</strong> <em>The pending tray.</em></li>
+
+    <li><strong>Make every lead turn into one claim narrow enough to be wrong.</strong> <em>A worry about an area cannot be tested.</em></li>
+
+    <li><strong>Write the harm in one sentence before writing the test, and assert that sentence.</strong> <em>The window that was opened, and nothing left through it.</em></li>
+
+    <li><strong>Record "written" and "ran" separately, and make an unrun test name its blocker.</strong> <em>The fire drill in the calendar.</em></li>
+
+    <li><strong>Fix what a retry may not change: same function, same harm.</strong> <em>The target painted round the arrow.</em></li>
+
+    <li><strong>Rank your evidence before it conflicts. What ran beats what was reasoned.</strong> <em>The blood test and the hunch.</em></li>
+
+    <li><strong>Keep the disproofs.</strong> <em>A list of things that are not bugs is worth having.</em></li>
+
+  </ol>
+
+  <p>An agent that can always say "not proven" will say it, because it is the one answer that is never wrong and never worth anything.</p>
+
+</article>
+</body>
+</html>

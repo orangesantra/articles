@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  img { max-width: 100%; }
+</style>
+<title>The dummy run: how to show an AI agent the job without showing it the answer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one measured reading column on a cool survey-paper ground; figures break out past the text measure. */
+  :root {
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --fg: #14181d;
+    --muted: #5a6572;
+    --rule: #dde2e8;
+    --accent: #2f6fb0;
+    --new: #2d7a59;
+    --again: #a97112;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --measure: 36rem;
+    --step: 1.75rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111419;
+      --surface: #181c22;
+      --fg: #e7eaee;
+      --muted: #98a2ae;
+      --rule: #29303a;
+      --accent: #74abe2;
+      --new: #5cb88b;
+      --again: #d6a344;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111419;
+    --surface: #181c22;
+    --fg: #e7eaee;
+    --muted: #98a2ae;
+    --rule: #29303a;
+    --accent: #74abe2;
+    --new: #5cb88b;
+    --again: #d6a344;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 1.1875rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  article {
+    max-width: calc(var(--measure) + 10rem);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--step);
+  }
+  article > * { max-width: var(--measure); width: 100%; margin-inline: auto; min-width: 0; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 6.2vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .dek {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: clamp(1.15rem, 3.4vw, 1.4rem);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.4vw, 1.95rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 1.6rem 0 0;
+  }
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+    margin: 1rem 0 0;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  ul, ol { margin: 0; padding-left: 1.35rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  li { padding-left: 0.15rem; }
+  li::marker { color: var(--muted); }
+
+  blockquote {
+    margin: 0.4rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  blockquote p + p { margin-top: 0.7rem; }
+  blockquote strong { color: var(--fg); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  figure {
+    margin: 0.6rem 0;
+    max-width: calc(var(--measure) + 10rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--surface);
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: var(--measure);
+    margin-inline: auto;
+    text-align: center;
+  }
+  .read-note { color: var(--muted); font-style: italic; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    margin: 1.4rem 0;
+  }
+</style>
+
+</head>
+<body>
+<article>
+
+  <h1>The dummy run: how to show an AI agent the job without showing it the answer</h1>
+
+  <p class="dek">My agent needed a worked example to learn its job. The first thing I had to decide was whether that example was allowed to contain a bug.</p>
+
+  <figure>
+
+    <img src="figures/06-preview.png" alt="The dummy run: showing an AI agent the job without showing it the answer. Two training rooms. In the first, every practice case ends in a bug, and the trainee walks out expecting one. In the second, the practice case ends safe, and the trainee walks out with a method. Every example is also a hint.">
+
+    <figcaption>Every example you give an agent is also a hint.</figcaption>
+
+  </figure>
+
+  <blockquote><p><strong>In short:</strong> you cannot teach an agent a procedure by describing it. You have to show it a worked case — and a worked case is also a hint, read before every run it will ever do.</p></blockquote>
+
+  <hr>
+
+  <h2>The problem</h2>
+
+  <p>My agent audits code for security bugs by following a long written procedure. For one step, no phrasing of the instruction ever worked. What fixed it was a worked example: one complete run on a tiny pretend program.</p>
+
+  <p>Then I had to decide what went in it. The instructive thing is a real case, a bug the agent had missed, walked through properly. It is also an answer key sitting inside the instructions, permanently.</p>
+
+  <p>Airlines know this one. Train engine failures always at the same moment on the runway, and pilots get sharper at the drill and worse at the surprise. They learned the scenario, not the skill.</p>
+
+  <hr>
+
+  <h2>Three rules for an example that does not leak the answer</h2>
+
+  <p><strong>1. Copy the shape, not the content.</strong> Mine is twenty lines of pretend code shaped like a real case the agent had missed, so you meet the trap where you meet it in real code. No real code, no real bug, no hint of what kind it was. <em>A fire drill in a building that is not yours.</em></p>
+
+  <p><strong>2. Make the ending boring on purpose.</strong> The suspicious line in mine is a division, and the agent investigates it and finds it safe. If every worked example ends in a bug, the agent learns that investigations end in bugs, and you get confident findings on code that is fine. <em>A driving instructor who only ever takes you on the test route.</em></p>
+
+  <figure>
+
+    <img src="figures/06-boring-ending.png" alt="Two worked examples side by side. The first ends with a bug found, and the lesson carried away is that suspicious code is guilty. The second ends with the suspicion tested and dismissed with a reason, and the lesson carried away is the method.">
+
+    <figcaption>If every worked example ends in a bug, the agent learns that investigations end in bugs.</figcaption>
+
+  </figure>
+
+  <p><strong>3. Write the ban into the file.</strong> A worked example is exactly the file someone later improves by making it more realistic. So mine opens with a warning: no real findings, on purpose. <em>The note taped inside the fuse box.</em></p>
+
+  <hr>
+
+  <h2>Then check that the agent did the work</h2>
+
+  <p><strong>Do not let the student mark the register.</strong> To ask whether the agent examined everything, you need a list of everything there was to examine. My first version used the agent's own map, which is useless: anything it overlooks is missing from that map too, so it scores full marks. The list now comes from a static analysis tool. <em>Count the children against the register the office printed.</em></p>
+
+  <figure>
+
+    <img src="figures/06-who-marks.png" alt="Two ways of checking coverage. Against the agent&#x27;s own map, the overlooked helper is absent from both sides and the run scores full marks. Against a list a tool produced, the same run is short by one and the gap has a name.">
+
+    <figcaption>Scored against its own map the run looks complete. Scored against a list a tool produced, the gap has a name.</figcaption>
+
+  </figure>
+
+  <p><strong>Saying it back is not finding it.</strong> An early stage writes down what to investigate, with a first guess at the answer. A later stage would sometimes repeat that guess back in better words and close the matter, having opened no code. The conclusion was usually correct, which is what made it dangerous. Closing anything important now needs a line of a file opened <em>during this run</em>. <em>The pupil who copied the blurb off the back cover.</em></p>
+
+  <hr>
+
+  <h2>Keep the method and the score, throw away the findings</h2>
+
+  <p>After each run I compare what the agent found against what humans found. Writing that down builds, over a year, a file of everything my agent has ever missed: the most anchoring document it is possible to own. So the comparison is thrown away.</p>
+
+  <p>Two things survive. <strong>Changes to the method</strong>, allowed if they teach the agent <em>how to look</em> and rejected if they tell it <em>what to find</em>. And <strong>one line of score</strong> per version: date, recall, and what kind of gap caused the misses.</p>
+
+  <figure>
+
+    <img src="figures/06-what-it-remembers.png" alt="A long document of past misses, crossed out. Beside it, the two things kept: a method change that says how to look, and a single line recording version, recall percentage and gap counts, with no finding descriptions.">
+
+    <figcaption>Keep the method and the score. A list of everything your agent has missed is the most anchoring document you can own.</figcaption>
+
+  </figure>
+
+  <hr>
+
+  <h2>Checklist</h2>
+
+  <ol>
+
+    <li><strong>The example is read on every run, forever.</strong></li>
+
+    <li><strong>Copy the structure of a real case and none of its content.</strong></li>
+
+    <li><strong>End it with a suspicion honestly dismissed.</strong></li>
+
+    <li><strong>Take the list of what exists from a tool, never from the agent.</strong></li>
+
+    <li><strong>Keep the method and the score. Throw away the findings.</strong></li>
+
+  </ol>
+
+  <p>None of this is airtight. The checks make a skipped step visible, not impossible, and the shape of a real miss is a weaker hint than the finding but not nothing. I cannot measure how much it gives away: the test would contaminate the agent I use.</p>
+
+  <p>You have to show an agent the job. The whole skill is in showing it the job and nothing else.</p>
+
+</article>
+</body>
+</html>

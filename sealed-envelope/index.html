@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  img { max-width: 100%; }
+</style>
+<title>The sealed envelope: why an AI agent's score depends on when you open the answer key</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one measured reading column on a cool survey-paper ground; figures break out past the text measure. */
+  :root {
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --fg: #14181d;
+    --muted: #5a6572;
+    --rule: #dde2e8;
+    --accent: #2f6fb0;
+    --new: #2d7a59;
+    --again: #a97112;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --measure: 36rem;
+    --step: 1.75rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111419;
+      --surface: #181c22;
+      --fg: #e7eaee;
+      --muted: #98a2ae;
+      --rule: #29303a;
+      --accent: #74abe2;
+      --new: #5cb88b;
+      --again: #d6a344;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111419;
+    --surface: #181c22;
+    --fg: #e7eaee;
+    --muted: #98a2ae;
+    --rule: #29303a;
+    --accent: #74abe2;
+    --new: #5cb88b;
+    --again: #d6a344;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 1.1875rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  article {
+    max-width: calc(var(--measure) + 10rem);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--step);
+  }
+  article > * { max-width: var(--measure); width: 100%; margin-inline: auto; min-width: 0; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 6.2vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .dek {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: clamp(1.15rem, 3.4vw, 1.4rem);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.4vw, 1.95rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 1.6rem 0 0;
+  }
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+    margin: 1rem 0 0;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  ul, ol { margin: 0; padding-left: 1.35rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  li { padding-left: 0.15rem; }
+  li::marker { color: var(--muted); }
+
+  blockquote {
+    margin: 0.4rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  blockquote p + p { margin-top: 0.7rem; }
+  blockquote strong { color: var(--fg); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  figure {
+    margin: 0.6rem 0;
+    max-width: calc(var(--measure) + 10rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--surface);
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: var(--measure);
+    margin-inline: auto;
+    text-align: center;
+  }
+  .read-note { color: var(--muted); font-style: italic; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    margin: 1.4rem 0;
+  }
+</style>
+
+</head>
+<body>
+<article>
+
+  <h1>The sealed envelope: why an AI agent's score depends on when you open the answer key</h1>
+
+  <p class="dek">I can keep the answer key away from my agent while it works. To score the run I have to open it — and that is where a measurement quietly turns into a wish.</p>
+
+  <figure>
+
+    <img src="figures/09-preview.png" alt="The sealed envelope: why an AI agent&#x27;s score depends on when you open the answer key. Three envelopes. The first is open during the run, and the score means nothing. The second stays sealed until the work is committed, and the score means something. The third is inside the model and cannot be sealed at all.">
+
+    <figcaption>Three envelopes. Only one of them makes the score mean anything, and one cannot be sealed at all.</figcaption>
+
+  </figure>
+
+  <blockquote><p><strong>In short:</strong> keeping the answers away from an agent while it works is the easy half. The hard half is marking, because marking requires opening the answers, and a generous marker turns a vague note into a hit. The order of operations is the whole measurement.</p></blockquote>
+
+  <hr>
+
+  <h2>The problem</h2>
+
+  <p>In a closed-book exam the book is taken away. That is simple enough while the exam is running. But the paper still has to be marked, and at that moment the answers come back into the room.</p>
+
+  <p>An earlier article in this series was about keeping the answer key out of reach of my agent: deny the files, flag any run a human touched. All of that protects the <em>run</em>. None of it protects the <em>score</em>, because scoring is the one step that is allowed to read the answers.</p>
+
+  <p>That turns out to be where the leak is.</p>
+
+  <hr>
+
+  <h2>Commit first, open second</h2>
+
+  <p>The rule now is an order, not a prohibition.</p>
+
+  <p>The agent works from the code alone and writes out everything: its findings, its open questions, its proof attempts, its rejected leads. All of it is on disk and unchangeable. <strong>Only then</strong> is the answer key opened, and what gets written next is a separate evaluator report that sits beside the run instead of inside it.</p>
+
+  <p>The key is also barred from every other role. It may not be used as a prompt, a target list, a title, or a starting suspicion. It is permitted to do exactly one thing: score work that is already finished.</p>
+
+  <figure>
+
+    <img src="figures/09-order.png" alt="A sequence. The agent writes every output from the code alone, and those files are committed. Only then does the answer key open, producing a separate evaluator report beside the run rather than inside it.">
+
+    <figcaption>The rule is an order of operations: every output committed first, and the key opened only to score.</figcaption>
+
+  </figure>
+
+  <hr>
+
+  <h2>Quote your own words</h2>
+
+  <p>The subtler rule is about <em>how</em> a match gets recorded, and it is the one I would keep above all the others.</p>
+
+  <p>When the evaluator decides that something the agent found corresponds to a known bug, it writes down what the agent claimed. That sentence has to be <strong>copied from what the agent wrote</strong>, never from the answer key. It sounds pedantic. It is the difference between a measurement and a flattering story.</p>
+
+  <p>Without it, here is what happens, and it does not feel like cheating at the time. You read the known bug. You look at a vague note the agent wrote about roughly that area. You think: yes, that is the same thing — and you record the known bug's crisp description as though the agent had produced it. The agent's actual words were three steps short of the finding. The score says it found it.</p>
+
+  <figure>
+
+    <img src="figures/09-quote-your-own.png" alt="Two ways of recording the same match. In the first, the claim is copied from the answer key and the row reads as a clean hit. In the second, the claim is copied from what the agent actually wrote, and the same row reads as a partial.">
+
+    <figcaption>The same run and the same known bug, recorded two ways. Only one of them is a measurement.</figcaption>
+
+  </figure>
+
+  <p>The outcome vocabulary matters for the same reason. Alongside <em>rediscovered</em> there has to be <em>partial</em>, <em>not meaningful</em>, and plainly <strong>not mapped</strong> — a real, recordable result meaning the agent said nothing that corresponds to this. If the only available outcomes are degrees of success, everything becomes a degree of success.</p>
+
+  <p>My own notes name the thing being defended against, and the phrase is better than any I would have come up with: <strong>benchmark-friendly speculation</strong>. Output shaped to match the key rather than shaped to be true.</p>
+
+  <hr>
+
+  <h2>The envelope you cannot seal</h2>
+
+  <p>All of which leaves the one I cannot do anything about.</p>
+
+  <p>I can prove which files the agent opened. I cannot prove what it already knew. The code I test against is often public, and so are the reports about it. The model may have read both before I ever started. Take the book away and you still cannot take away what someone read last year.</p>
+
+  <p>There is a partial defence, and it is the one from the article on worked examples: require that a conclusion cite evidence gathered during this run — a specific line of a specific file, opened now. Recall alone cannot produce that. It narrows the gap. It does not close it.</p>
+
+  <hr>
+
+  <h2>What this does not solve</h2>
+
+  <p>The honest position is that every number in this series carries an asterisk I cannot remove. A sealed key makes a score falsifiable; it does not make it clean. If you need a number you can defend completely, you need code the model cannot have seen, and that is a much harder thing to come by than a benchmark.</p>
+
+  <hr>
+
+  <h2>Checklist</h2>
+
+  <ol>
+
+    <li><strong>Write every output before the key is opened</strong>, and make that order mechanical.</li>
+
+    <li><strong>Let the key score, and nothing else.</strong> Not a prompt, a target list or a starting suspicion.</li>
+
+    <li><strong>Copy the claim from what the agent wrote, never from the key.</strong></li>
+
+    <li><strong>Make "not mapped" a real outcome</strong>, or everything becomes a degree of success.</li>
+
+    <li><strong>Require evidence gathered this run</strong> — it is a partial defence against recall.</li>
+
+    <li><strong>Say out loud which part of your score you cannot defend.</strong></li>
+
+  </ol>
+
+  <p>Keeping the answers away while an agent works is the easy half. The score is decided by what you do in the minute after you open the envelope.</p>
+
+</article>
+</body>
+</html>

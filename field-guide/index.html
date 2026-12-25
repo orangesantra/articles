@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  img { max-width: 100%; }
+</style>
+<title>The field guide: why your AI agent can only find bugs it has a word for</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one measured reading column on a cool survey-paper ground; figures break out past the text measure. */
+  :root {
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --fg: #14181d;
+    --muted: #5a6572;
+    --rule: #dde2e8;
+    --accent: #2f6fb0;
+    --new: #2d7a59;
+    --again: #a97112;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --measure: 36rem;
+    --step: 1.75rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111419;
+      --surface: #181c22;
+      --fg: #e7eaee;
+      --muted: #98a2ae;
+      --rule: #29303a;
+      --accent: #74abe2;
+      --new: #5cb88b;
+      --again: #d6a344;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111419;
+    --surface: #181c22;
+    --fg: #e7eaee;
+    --muted: #98a2ae;
+    --rule: #29303a;
+    --accent: #74abe2;
+    --new: #5cb88b;
+    --again: #d6a344;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 1.1875rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  article {
+    max-width: calc(var(--measure) + 10rem);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--step);
+  }
+  article > * { max-width: var(--measure); width: 100%; margin-inline: auto; min-width: 0; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 6.2vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .dek {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: clamp(1.15rem, 3.4vw, 1.4rem);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.4vw, 1.95rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 1.6rem 0 0;
+  }
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+    margin: 1rem 0 0;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  ul, ol { margin: 0; padding-left: 1.35rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  li { padding-left: 0.15rem; }
+  li::marker { color: var(--muted); }
+
+  blockquote {
+    margin: 0.4rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  blockquote p + p { margin-top: 0.7rem; }
+  blockquote strong { color: var(--fg); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  figure {
+    margin: 0.6rem 0;
+    max-width: calc(var(--measure) + 10rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--surface);
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: var(--measure);
+    margin-inline: auto;
+    text-align: center;
+  }
+  .read-note { color: var(--muted); font-style: italic; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    margin: 1.4rem 0;
+  }
+</style>
+
+</head>
+<body>
+<article>
+
+  <h1>The field guide: why your AI agent can only find bugs it has a word for</h1>
+
+  <p class="dek">My agent had five ways to describe what a piece of code promises. The code was full of at least seventeen. Thirteen of the twenty-two bugs it missed were ones it had no way to write down.</p>
+
+  <figure>
+
+    <img src="figures/07-preview.png" alt="The field guide: why an AI agent can only find bugs it has a word for. An open field guide showing five named birds, beside a wood holding seventeen. The five are named and circled. The other twelve are present, in plain sight, and unnamed.">
+
+    <figcaption>Five named, twelve unnamed and in plain sight. You come back having not seen them.</figcaption>
+
+  </figure>
+
+  <blockquote><p><strong>In short:</strong> before an agent can investigate something, it has to be able to describe it. Mine had a vocabulary of five kinds of promise, so twelve other kinds were not missed — they were unrepresentable.</p></blockquote>
+
+  <hr>
+
+  <h2>The problem</h2>
+
+  <p>Take a field guide with five birds in it into a wood that holds seventeen. You will come back with a confident, accurate report of five species. You will not come back saying there were twelve you could not name. You will come back having not seen them.</p>
+
+  <p>My agent works in two parts. The first reads the code and writes down <strong>promises</strong>: short statements of what a piece of code guarantees. The second tries to break each one. That split is a good design, and it means the first part sets a ceiling. If a promise never gets written, nothing downstream tries to break it.</p>
+
+  <hr>
+
+  <h2>The five words it had</h2>
+
+  <p>I sorted every promise my agent had ever written. There were five kinds:</p>
+
+  <ul>
+
+    <li><strong>economic equations</strong> — this quantity must stay above that one</li>
+
+    <li><strong>monotonicity</strong> — this number only ever goes up</li>
+
+    <li><strong>bounds</strong> — this value stays between a minimum and a maximum</li>
+
+    <li><strong>rounding direction</strong> — this calculation rounds down, that one rounds up</li>
+
+    <li><strong>reachability gates</strong> — this check blocks that action</li>
+
+  </ul>
+
+  <p>All sound, all useful, and all of them relationships between numbers.</p>
+
+  <figure>
+
+    <img src="figures/07-vocabulary.png" alt="Two columns. On the left, the five promise classes the agent could write: economic equation, monotonicity, bound, rounding direction, reachability gate. On the right, twelve it had no form for, each with a one-line example.">
+
+    <figcaption>Every promise the agent had ever written, sorted. All five kinds are relationships between numbers.</figcaption>
+
+  </figure>
+
+  <hr>
+
+  <h2>The twelve it had no word for</h2>
+
+  <p>Four of the kinds it could not write, each behind a real bug.</p>
+
+  <p><strong>The running total that is not running.</strong> In a loop adding up what someone owes, one line assigns instead of accumulating. Every leg but the last is silently dropped. <em>Adding up a shopping bill and writing down only the last item.</em></p>
+
+  <p><strong>The constant that lies about its name.</strong> A value named for keeping 118 bits actually keeps</p>
+
+  <ol>
+
+    <li>The arithmetic is fine; the name and the value disagree, and eight updates quietly wipe</li>
+
+  </ol>
+
+  <p>fields they were never meant to touch. <em>A jar labelled sugar with salt in it.</em></p>
+
+  <p><strong>The charge you can switch off.</strong> A fee is wrapped in "if this amount is not zero, charge it". Call a sibling function first, drive the amount to zero, and the fee is skipped. The guard works exactly as written.</p>
+
+  <p><strong>The pair that stopped matching.</strong> Unlock was copy-pasted from lock and kept the literal value, so unlocking announces the pool is still locked.</p>
+
+  <figure>
+
+    <img src="figures/07-no-word-for-it.png" alt="Four bugs, each with the sentence that would have caught it. A loop that must accumulate; a constant whose name must match its value; a guarded charge whose other branch must be checked; a pair of functions that must mirror each other.">
+
+    <figcaption>Four real bugs, and the sentence that would have caught each one.</figcaption>
+
+  </figure>
+
+  <p>None is exotic, and the code is full of them. They are invisible because not one is a relationship between two numbers — the only thing my agent had a form for.</p>
+
+  <hr>
+
+  <h2>The number that settled it</h2>
+
+  <p>I had assumed the misses were a search problem. Then I sorted every miss by where it was lost.</p>
+
+  <p><strong>Not one was a pure search failure.</strong> Every miss traced back to a promise that was never written. Four in five had neither promise nor check. Zero had a promise the search then missed.</p>
+
+  <figure>
+
+    <img src="figures/07-where-it-fails.png" alt="A two-stage pipeline. Where a promise is written, a check follows and a verdict comes out. Where no promise is written, there is nothing for the second stage to compile, and the finding has no path to exist. Below: zero misses were pure search failures.">
+
+    <figcaption>Where no promise is written, there is nothing for the second stage to break.</figcaption>
+
+  </figure>
+
+  <p>Thirteen of the twenty-two known bugs were unreachable by vocabulary alone. Tuning the search would have moved none of them.</p>
+
+  <hr>
+
+  <h2>What this changes</h2>
+
+  <p>The fix is not a list of bugs to look for — that is the same mistake one level down.</p>
+
+  <p>It is to teach <strong>classes of promise</strong>. "Where a value is built up across a loop, write down that it must accumulate" is a kind of sentence, and it generalises to code I have never seen. "Check whether credits uses <code>+=</code>" generalises to nothing.</p>
+
+  <hr>
+
+  <h2>What this does not solve</h2>
+
+  <p>Twelve new classes is still a finite field guide, and I found them by reading the answers afterwards. There is a thirteenth kind I have no word for, and I will not know what until something finds it for me.</p>
+
+  <hr>
+
+  <h2>Checklist</h2>
+
+  <ol>
+
+    <li><strong>Sort every promise your agent has written into kinds, and count them.</strong></li>
+
+    <li><strong>Ask what the kinds have in common.</strong> <em>Mine were all relationships between numbers.</em></li>
+
+    <li><strong>Sort each miss by the stage that lost it</strong>, not by the bug it was.</li>
+
+    <li><strong>If the misses cluster before the search, searching harder is the wrong fix.</strong></li>
+
+    <li><strong>Add classes of description, never specific things to look for.</strong></li>
+
+  </ol>
+
+  <p>An agent cannot investigate what it cannot describe. Count the words before you tune the search.</p>
+
+</article>
+</body>
+</html>

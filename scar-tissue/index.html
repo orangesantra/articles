@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; }
+  img { max-width: 100%; }
+</style>
+<title>Scar tissue: why most of what your AI agent gets wrong should change nothing</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: one measured reading column on a cool survey-paper ground; figures break out past the text measure. */
+  :root {
+    --bg: #f5f7f9;
+    --surface: #ffffff;
+    --fg: #14181d;
+    --muted: #5a6572;
+    --rule: #dde2e8;
+    --accent: #2f6fb0;
+    --new: #2d7a59;
+    --again: #a97112;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --measure: 36rem;
+    --step: 1.75rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111419;
+      --surface: #181c22;
+      --fg: #e7eaee;
+      --muted: #98a2ae;
+      --rule: #29303a;
+      --accent: #74abe2;
+      --new: #5cb88b;
+      --again: #d6a344;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111419;
+    --surface: #181c22;
+    --fg: #e7eaee;
+    --muted: #98a2ae;
+    --rule: #29303a;
+    --accent: #74abe2;
+    --new: #5cb88b;
+    --again: #d6a344;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 1.1875rem;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  article {
+    max-width: calc(var(--measure) + 10rem);
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--step);
+  }
+  article > * { max-width: var(--measure); width: 100%; margin-inline: auto; min-width: 0; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.1rem, 6.2vw, 3.1rem);
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    margin: 0;
+  }
+  .dek {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: clamp(1.15rem, 3.4vw, 1.4rem);
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+    text-wrap: pretty;
+  }
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(1.5rem, 4.4vw, 1.95rem);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    margin: 1.6rem 0 0;
+  }
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 1.1rem;
+    line-height: 1.35;
+    letter-spacing: 0.01em;
+    text-wrap: balance;
+    margin: 1rem 0 0;
+  }
+  p { margin: 0; text-wrap: pretty; }
+  strong { font-weight: 600; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  ul, ol { margin: 0; padding-left: 1.35rem; display: flex; flex-direction: column; gap: 0.6rem; }
+  li { padding-left: 0.15rem; }
+  li::marker { color: var(--muted); }
+
+  blockquote {
+    margin: 0.4rem 0;
+    padding: 0.1rem 0 0.1rem 1.15rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+    font-family: var(--display);
+    font-size: 1.1rem;
+    line-height: 1.6;
+  }
+  blockquote p + p { margin-top: 0.7rem; }
+  blockquote strong { color: var(--fg); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 0.1em 0.34em;
+    border-radius: 3px;
+  }
+  pre {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.86rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: var(--fg);
+  }
+
+  figure {
+    margin: 0.6rem 0;
+    max-width: calc(var(--measure) + 10rem);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--surface);
+  }
+  figcaption {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: var(--measure);
+    margin-inline: auto;
+    text-align: center;
+  }
+  .read-note { color: var(--muted); font-style: italic; }
+
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    margin: 1.4rem 0;
+  }
+</style>
+
+</head>
+<body>
+<article>
+
+  <h1>Scar tissue: why most of what your AI agent gets wrong should change nothing</h1>
+
+  <p class="dek">My agent's instructions run to 31,000 lines across 125 files, and almost every line is there because something went wrong once. The hardest rule I ever wrote was the one that stops me writing rules.</p>
+
+  <figure>
+
+    <img src="figures/08-preview.png" alt="Scar tissue: why most of what an AI agent gets wrong should change nothing. Two manuals side by side. The first grows thicker after every incident until nobody can read it. The second stays thin, because most incidents were closed with no change at all.">
+
+    <figcaption>Past a certain thickness, a rule that is present is functionally absent.</figcaption>
+
+  </figure>
+
+  <blockquote><p><strong>In short:</strong> after every failure there is an urge to add a rule. Do that enough times and the instructions become unreadable, which is its own failure. Worse, the urge makes you misdiagnose: you reach for the explanation that has a fix, past the one that does not.</p></blockquote>
+
+  <hr>
+
+  <h2>The problem</h2>
+
+  <p>Each time my agent misses something, I compare what it found against what a human found and ask why. That is a good habit. The trouble is what comes next, because every answer wants to end with a new instruction.</p>
+
+  <p>Instructions only ever get added. Nothing is ever removed, because removing something might be the thing that breaks the next run. And the cost is not one line: my methodology is duplicated across several language variants, so a two-line fix lands as eight to eighteen lines spread over four to nine files.</p>
+
+  <p>Do that after every post-mortem for a year and you get what I have: a hundred-odd checks, almost a hundred skill files, and a core document that has to be capped at 500 lines because it is read at the start of every single run. Past a certain thickness, an instruction that is technically present is functionally absent.</p>
+
+  <hr>
+
+  <h2>The diagnosis you do not want</h2>
+
+  <p>Here is the part I did not expect.</p>
+
+  <p>When something is missed, there are several possible reasons. Some have satisfying fixes: the file was never in scope, no rule covered that kind of bug, the analysis was too shallow. And one does not: <strong>the agent had everything it needed, looked straight at the code, and read it wrong.</strong></p>
+
+  <p>That last one is extremely common. It is also the one nobody wants to write down, because it leaves you with nothing to do. So you reach past it. You find a rule that is <em>sort of</em> missing, write it, and feel better — and now the instructions are longer and the real cause is untouched, because there is no instruction that fixes being wrong.</p>
+
+  <figure>
+
+    <img src="figures/08-fixable-bias.png" alt="A root-cause menu. Four causes are brightly lit and each offers a fix. The fifth, the agent simply read it wrong, is greyed out and offers nothing. An arrow shows the hand reaching past it.">
+
+    <figcaption>Four causes come with something to do. The commonest one does not, so the hand reaches past it.</figcaption>
+
+  </figure>
+
+  <p>So misdiagnosis now has to get past three questions, and failing any one of them means no change is made:</p>
+
+  <ol>
+
+    <li><strong>Does a rule for this already exist?</strong> If yes, the agent had the method and did not apply it. That is not a missing rule.</li>
+
+    <li><strong>Did the agent skip the area, or analyse it and reach the wrong answer?</strong> If it analysed it, that is a reasoning error, not a gap.</li>
+
+    <li><strong>Can you state the missing instruction without naming the thing that was missed?</strong> If you cannot, you are describing one bug, not a method.</li>
+
+  </ol>
+
+  <p>I also count how often I overrule my own first answer. A high count does not mean I am careless. It means the test is doing its job.</p>
+
+  <hr>
+
+  <h2>Four gates before a rule gets written</h2>
+
+  <p>If a miss survives all three questions, the proposed change still has to pass four gates:</p>
+
+  <ul>
+
+    <li><strong>Budget.</strong> Does any file go over its cap? If so, something must be compressed first.</li>
+
+    <li><strong>Duplication.</strong> Does this need touching four or more files with near-identical text? Then it belongs somewhere shared, not copied.</li>
+
+    <li><strong>Value.</strong> Would it have caught this miss <em>and</em> stay quiet otherwise? If it is likely to be noisy, it goes in a searchable reference instead.</li>
+
+    <li><strong>Overlap.</strong> Does a similar check already exist under another name? Past about sixty per cent overlap, merge rather than add.</li>
+
+  </ul>
+
+  <figure>
+
+    <img src="figures/08-gates.png" alt="A proposed rule passing through four gates: budget, duplication, value, overlap. Beside them, the cost of each kind of change, from a reference entry that touches no files to a new rule that touches four to nine.">
+
+    <figcaption>Four gates, and the price of each kind of change counted in files touched.</figcaption>
+
+  </figure>
+
+  <p>The cheapest outcome is usually the right one. A note in a searchable reference costs zero lines and carries zero risk of breaking a run that was working.</p>
+
+  <p>The other lever is <em>when</em> a rule loads. Something universal and short can live in the always-read core. Everything else loads only when the situation calls for it, so an audit it does not apply to never pays for it.</p>
+
+  <hr>
+
+  <h2>What this does not solve</h2>
+
+  <p>Restraint has its own failure mode: somewhere in the pile of things I closed with no change is a real gap I talked myself out of. I cannot tell you which. All I can say is that the opposite policy produces a manual nobody reads, and that failure is certain rather than possible.</p>
+
+  <hr>
+
+  <h2>Checklist</h2>
+
+  <ol>
+
+    <li><strong>Make "no change" a legitimate outcome</strong>, written down and counted.</li>
+
+    <li><strong>Ask whether a rule already covers it before writing a new one.</strong></li>
+
+    <li><strong>If the agent looked and got it wrong, that is not a missing instruction.</strong></li>
+
+    <li><strong>State the fix without naming the thing that was missed.</strong> If you cannot, it is not a method.</li>
+
+    <li><strong>Price the change in files touched, not lines written.</strong></li>
+
+    <li><strong>Prefer a reference entry to a rule, and a conditional rule to an always-on one.</strong></li>
+
+  </ol>
+
+  <p>The instructions should grow more slowly than the list of things that have gone wrong. If they grow at the same rate, you are not learning — you are scarring.</p>
+
+</article>
+</body>
+</html>
